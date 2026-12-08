@@ -20,12 +20,13 @@
 	<!-- eGovFramework Boot Parent 설정 -->
 	<parent>
 		<groupId>org.egovframe.boot</groupId>
-		<artifactId>egovframe-boot-starter-parent</artifactId>
-		<version>5.1.0</version>
+		<artifactId>org.egovframe.boot.starter.parent</artifactId>
+		<version>4.3.2</version>
 	</parent>
 
+	<!-- Spring Boot 2.7.18 / Spring 5.3 / Java EE 8(javax) 라이브러리 버전은 Parent(org.egovframe.boot.starter.parent)에서 관리 -->
 	<properties>
-		<java.version>17</java.version>
+		<java.version>1.8</java.version>
 	</properties>
 
 	<repositories>
@@ -55,28 +56,51 @@
 		<!-- 표준프레임워크 실행환경 -->
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-ptl-mvc</artifactId>
+			<artifactId>org.egovframe.rte.ptl.mvc</artifactId>
+		</dependency>
+		<!-- psl.dataaccess 전이 의존성 제외
+		     - log4j-slf4j2-impl(SLF4J 2 바인딩) : Boot 2.7 은 SLF4J 1.7.36 을 유지하므로 spring-boot-starter-log4j2 의 log4j-slf4j-impl 로 바인딩
+		     - javaee-api : javax.el · javax.servlet API 가 내장 Tomcat(tomcat-embed-el/core)보다 먼저 로딩되어 EL 구현체를 찾지 못함(HV000183) -->
+		<dependency>
+			<groupId>org.egovframe.rte</groupId>
+			<artifactId>org.egovframe.rte.psl.dataaccess</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>org.apache.logging.log4j</groupId>
+					<artifactId>log4j-slf4j2-impl</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>javax</groupId>
+					<artifactId>javaee-api</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-psl-dataaccess</artifactId>
+			<artifactId>org.egovframe.rte.fdl.idgnr</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-fdl-idgnr</artifactId>
+			<artifactId>org.egovframe.rte.fdl.property</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-fdl-property</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-ptl-reactive</artifactId>
-			<!-- 검증 어노테이션(@EgovNullCheck)만 사용하므로 WebFlux/Reactor 제외 -->
+			<artifactId>org.egovframe.rte.ptl.reactive</artifactId>
+			<!-- 검증 어노테이션(@EgovNullCheck)만 사용하므로 WebFlux/Reactor 제외
+			     json-simple 1.1.1 이 compile 범위로 끌고 오는 junit 4 / hamcrest-core 1.3,
+			     javax.el · javax.servlet API 를 중복 제공하는 javaee-api(내장 Tomcat 과 충돌, HV000183) 도 제외 -->
 			<exclusions>
 				<exclusion>
 					<groupId>org.springframework</groupId>
 					<artifactId>spring-webflux</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>junit</groupId>
+					<artifactId>junit</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>javax</groupId>
+					<artifactId>javaee-api</artifactId>
 				</exclusion>
 			</exclusions>
 		</dependency>
@@ -177,12 +201,13 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
-				<!-- release(${java.version})는 Parent 에서 설정 -->
+				<!-- source/target(${java.version})는 Parent(spring-boot-starter-parent)에서 설정 -->
 				<configuration>
 					<annotationProcessorPaths>
 						<path>
 							<groupId>org.projectlombok</groupId>
 							<artifactId>lombok</artifactId>
+							<version>${lombok.version}</version>
 						</path>
 					</annotationProcessorPaths>
 				</configuration>

@@ -10,11 +10,11 @@
 	<name>###NAME###</name>
 	<url>###URL###</url>
 
-	<!-- 표준프레임워크 Boot Parent: Spring Boot 3.5.x, 실행환경 5.1.0 -->
+	<!-- 표준프레임워크 Boot Parent: Spring Boot 2.7.x, 실행환경 4.3.2 (Java 1.8) -->
 	<parent>
 		<groupId>org.egovframe.boot</groupId>
-		<artifactId>egovframe-boot-starter-parent</artifactId>
-		<version>5.1.0</version>
+		<artifactId>org.egovframe.boot.starter.parent</artifactId>
+		<version>4.3.2</version>
 		<relativePath/>
 	</parent>
 
@@ -57,22 +57,55 @@
 		<!-- 실행환경 -->
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-ptl-mvc</artifactId>
+			<artifactId>org.egovframe.rte.ptl.mvc</artifactId>
+			<exclusions>
+				<!-- SLF4J 2 용 바인딩 제외 : Boot 2.7 은 slf4j-api 1.7.36 이므로 spring-boot-starter-log4j2 의 log4j-slf4j-impl 사용 -->
+				<exclusion>
+					<groupId>org.apache.logging.log4j</groupId>
+					<artifactId>log4j-slf4j2-impl</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-psl-dataaccess</artifactId>
+			<artifactId>org.egovframe.rte.psl.dataaccess</artifactId>
+			<exclusions>
+				<!-- 4.3.2 은 javaee-api(8.0.1) 를 전이 : 패키지에 포함되면 javax.json.bind 감지로 Spring MVC 가 JSON-B 컨버터를 생성하다 실패할 수 있어 제외 (javax.annotation-api 는 별도 전이) -->
+				<exclusion>
+					<groupId>javax</groupId>
+					<artifactId>javaee-api</artifactId>
+				</exclusion>
+				<!-- SLF4J 2 용 바인딩 제외 : Boot 2.7 은 slf4j-api 1.7.36 이므로 spring-boot-starter-log4j2 의 log4j-slf4j-impl 사용 -->
+				<exclusion>
+					<groupId>org.apache.logging.log4j</groupId>
+					<artifactId>log4j-slf4j2-impl</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-fdl-idgnr</artifactId>
+			<artifactId>org.egovframe.rte.fdl.idgnr</artifactId>
+			<exclusions>
+				<!-- SLF4J 2 용 바인딩 제외 : Boot 2.7 은 slf4j-api 1.7.36 이므로 spring-boot-starter-log4j2 의 log4j-slf4j-impl 사용 -->
+				<exclusion>
+					<groupId>org.apache.logging.log4j</groupId>
+					<artifactId>log4j-slf4j2-impl</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-fdl-property</artifactId>
+			<artifactId>org.egovframe.rte.fdl.property</artifactId>
+			<exclusions>
+				<!-- SLF4J 2 용 바인딩 제외 : Boot 2.7 은 slf4j-api 1.7.36 이므로 spring-boot-starter-log4j2 의 log4j-slf4j-impl 사용 -->
+				<exclusion>
+					<groupId>org.apache.logging.log4j</groupId>
+					<artifactId>log4j-slf4j2-impl</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
-		<!-- Spring Boot. 로깅은 실행환경의 log4j2를 쓰므로 logback 제외 -->
+		<!-- Spring Boot. 로깅은 log4j2 를 쓰므로 logback 제외 -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
@@ -82,6 +115,16 @@
 					<artifactId>spring-boot-starter-logging</artifactId>
 				</exclusion>
 			</exclusions>
+		</dependency>
+		<!-- 로깅 : Log4j2 (Boot 2.7 / SLF4J 1.7 바인딩 log4j-slf4j-impl, 버전은 Parent 의 log4j2.version) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-log4j2</artifactId>
+		</dependency>
+		<!-- log4j2-spring.xml 의 <SpringProfile> 지원 (Boot 3 는 기본 지원, Boot 2.7 은 별도 모듈 필요) -->
+		<dependency>
+			<groupId>org.apache.logging.log4j</groupId>
+			<artifactId>log4j-spring-boot</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -114,12 +157,17 @@
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-dbcp2</artifactId>
 		</dependency>
+		<!-- 파일명/확장자 처리(FilenameUtils). 5.1.0 은 실행환경 전이 의존성으로 포함되었으나 4.3.2 은 직접 선언 (버전은 실행환경 BOM 관리) -->
+		<dependency>
+			<groupId>commons-io</groupId>
+			<artifactId>commons-io</artifactId>
+		</dependency>
 
-		<!-- Swagger(OpenAPI). Boot 3.5.x 라인. 3.x는 Boot 4용이라 쓰지 않는다. -->
+		<!-- Swagger(OpenAPI). Boot 2.7.x 라인(springdoc 1.x). 2.x 는 Boot 3 용이라 쓰지 않는다. -->
 		<dependency>
 			<groupId>org.springdoc</groupId>
-			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>2.10.0</version>
+			<artifactId>springdoc-openapi-ui</artifactId>
+			<version>1.7.0</version>
 		</dependency>
 
 		<!-- FCM HTTP v1 액세스 토큰 발급 -->

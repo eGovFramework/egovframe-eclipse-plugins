@@ -20,17 +20,15 @@
 	<!-- eGovFramework Web Parent 설정 -->
 	<parent>
 		<groupId>org.egovframe.web</groupId>
-		<artifactId>egovframe-web-config-parent</artifactId>
-		<version>5.1.0</version>
+		<artifactId>org.egovframe.web.config.parent</artifactId>
+		<version>4.3.2</version>
 	</parent>
 
-	<!-- Jakarta EE 9 / Servlet 5.0 라이브러리 버전은 Parent(egovframe-web-config-parent)에서 관리 -->
+	<!-- Java EE 8 / Servlet 3.1 라이브러리 버전은 Parent(org.egovframe.web.config.parent)에서 관리 (JDK 1.8 / Spring 5.3) -->
 	<properties>
-		<java.version>17</java.version>
-		<!-- 테스트 전용 Servlet API 버전 (Spring 6 MockMvc 가 Servlet 6.0 참조) -->
-		<test.jakarta.servlet-api.version>6.0.0</test.jakarta.servlet-api.version>
+		<java.version>1.8</java.version>
 		<!-- RTE BOM 이 관리하지 않는 테스트 라이브러리 버전 -->
-		<assertj.version>3.27.7</assertj.version>
+		<hamcrest.version>2.2</hamcrest.version>
 	</properties>
 
 	<repositories>
@@ -66,7 +64,7 @@
 		<!-- commons-logging 제외 : jcl-over-slf4j(ptl-mvc 전이 의존성)와 클래스 중복 -->
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-ptl-mvc</artifactId>
+			<artifactId>org.egovframe.rte.ptl.mvc</artifactId>
 			<exclusions>
 				<exclusion>
 					<groupId>commons-logging</groupId>
@@ -76,15 +74,15 @@
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-psl-dataaccess</artifactId>
+			<artifactId>org.egovframe.rte.psl.dataaccess</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-fdl-idgnr</artifactId>
+			<artifactId>org.egovframe.rte.fdl.idgnr</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-fdl-property</artifactId>
+			<artifactId>org.egovframe.rte.fdl.property</artifactId>
 			<exclusions>
 				<exclusion>
 					<groupId>commons-logging</groupId>
@@ -92,48 +90,88 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
-		<!-- SampleVO 의 @EgovNullCheck 검증 어노테이션 -->
+		<!-- SampleVO 의 @EgovNullCheck 검증 어노테이션 (spring-webflux 는 사용하지 않으므로 제외,
+		     json-simple 1.1.1 이 compile 범위로 끌고 오는 junit 4 / hamcrest-core 1.3 도 제외) -->
 		<dependency>
 			<groupId>org.egovframe.rte</groupId>
-			<artifactId>egovframe-rte-ptl-reactive</artifactId>
+			<artifactId>org.egovframe.rte.ptl.reactive</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>org.springframework</groupId>
+					<artifactId>spring-webflux</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>junit</groupId>
+					<artifactId>junit</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
-		<!-- Jakarta -->
+		<!-- Java EE (javax) -->
 		<dependency>
-			<groupId>jakarta.servlet</groupId>
-			<artifactId>jakarta.servlet-api</artifactId>
+			<groupId>javax.servlet</groupId>
+			<artifactId>javax.servlet-api</artifactId>
+			<scope>provided</scope>
 		</dependency>
 		<!-- JSP 구문을 지원하기 위한 표준 사양 -->
 		<dependency>
-			<groupId>jakarta.servlet.jsp</groupId>
-			<artifactId>jakarta.servlet.jsp-api</artifactId>
+			<groupId>javax.servlet.jsp</groupId>
+			<artifactId>javax.servlet.jsp-api</artifactId>
 			<scope>provided</scope>
 		</dependency>
-		<!-- JSTL 태그의 표준 사양 -->
+		<!-- JSTL 태그의 표준 사양 (구버전 servlet-api 2.5 / jsp-api 2.1 전이 의존성 제외 : WAS 가 제공) -->
 		<dependency>
-			<groupId>jakarta.servlet.jsp.jstl</groupId>
-			<artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
+			<groupId>javax.servlet.jsp.jstl</groupId>
+			<artifactId>jstl-api</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>javax.servlet</groupId>
+					<artifactId>servlet-api</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>javax.servlet.jsp</groupId>
+					<artifactId>jsp-api</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<!-- JSTL 구현체 -->
 		<dependency>
-			<groupId>org.glassfish.web</groupId>
-			<artifactId>jakarta.servlet.jsp.jstl</artifactId>
+			<groupId>org.apache.taglibs</groupId>
+			<artifactId>taglibs-standard-impl</artifactId>
 		</dependency>
 
-		<!-- Jakarta Validation -->
+		<!-- Bean Validation (javax.validation 2.0 / hibernate-validator 6.2) -->
 		<dependency>
-			<groupId>jakarta.validation</groupId>
-			<artifactId>jakarta.validation-api</artifactId>
+			<groupId>javax.validation</groupId>
+			<artifactId>validation-api</artifactId>
 		</dependency>
+		<!-- hibernate-validator 6.2 가 끌고 오는 jakarta.validation-api 2.0.2 는 validation-api 2.0.1 과 같은 javax.validation 패키지이므로 제외 -->
 		<dependency>
 			<groupId>org.hibernate.validator</groupId>
 			<artifactId>hibernate-validator</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>jakarta.validation</groupId>
+					<artifactId>jakarta.validation-api</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
-		<!-- 샘플 DB(HSQLDB) JDBC 드라이버 : 코드에서 직접 참조하지 않으므로 runtime -->
+		<!-- JSON-B 구현체 : psl.dataaccess 의 javaee-api(javax.json.bind) 를 Spring MVC 가 감지하므로 구현체 필요 (4.3.x 참조 프로젝트와 동일) -->
+		<dependency>
+			<groupId>org.eclipse</groupId>
+			<artifactId>yasson</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.glassfish</groupId>
+			<artifactId>javax.json</artifactId>
+		</dependency>
+
+		<!-- 샘플 DB(HSQLDB) JDBC 드라이버 : 코드에서 직접 참조하지 않으므로 runtime (2.7.x 기본 JAR 은 Java 11 용 → jdk8 classifier) -->
 		<dependency>
 			<groupId>org.hsqldb</groupId>
 			<artifactId>hsqldb</artifactId>
+			<classifier>jdk8</classifier>
 			<scope>runtime</scope>
 		</dependency>
 
@@ -160,22 +198,22 @@
 			<scope>test</scope>
 		</dependency>
 
-		<!-- Jakarta EL 4.0 구현체 : 테스트용 (운영은 Tomcat 이 제공) -->
+		<!-- EL 3.0 구현체 : 테스트용 (운영은 Tomcat 이 제공) -->
 		<dependency>
 			<groupId>org.glassfish</groupId>
-			<artifactId>jakarta.el</artifactId>
+			<artifactId>javax.el</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!-- MockMvc ResultMatcher 컴파일용 -->
 		<dependency>
 			<groupId>org.hamcrest</groupId>
 			<artifactId>hamcrest</artifactId>
+			<version>${hamcrest.version}</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.assertj</groupId>
 			<artifactId>assertj-core</artifactId>
-			<version>${assertj.version}</version>
 			<scope>test</scope>
 		</dependency>
 
@@ -200,7 +238,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
-				<!-- release(${java.version})는 Parent 에서 설정 -->
+				<!-- source/target(${java.version})는 Parent 에서 설정 -->
 				<configuration>
 					<!-- annotationProcessorPaths 의 버전을 dependencyManagement(RTE BOM)에서 가져옴 -->
 					<annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
@@ -237,17 +275,6 @@
 					<includes>
 						<include>**/*Test.java</include>
 					</includes>
-					<!-- 테스트 실행만 Servlet 6.0 API 사용 (Spring 6 MockHttpServletRequest 가 참조) -->
-					<classpathDependencyExcludes>
-						<classpathDependencyExclude>jakarta.servlet:jakarta.servlet-api</classpathDependencyExclude>
-					</classpathDependencyExcludes>
-					<additionalClasspathDependencies>
-						<additionalClasspathDependency>
-							<groupId>jakarta.servlet</groupId>
-							<artifactId>jakarta.servlet-api</artifactId>
-							<version>${test.jakarta.servlet-api.version}</version>
-						</additionalClasspathDependency>
-					</additionalClasspathDependencies>
 				</configuration>
 			</plugin>
 			<!-- JavaDoc -->
