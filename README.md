@@ -178,6 +178,21 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 
 ‘Validate Plug-ins’을 통하여 Target에 적용된 플러그인에 대한 유효성 검사를 진행하며 검사 시 문제가 발생하는 플러그인을 제외하거나 추가하여 진행한다.
 
+## 플러그인 버전 일괄 변경
+
+모든 플러그인의 `MANIFEST.MF`와 피쳐의 `feature.xml`에 있는 버전을 한 번에 변경한다. JDK 11 이상이 필요하며, 저장소 최상위 폴더에서 실행한다.
+
+| 작업 | 명령 |
+|---|---|
+| 플러그인·피쳐 버전 변경 | `java tools/UpdateVersions.java --version 4.3.3` |
+| `Bundle-RequiredExecutionEnvironment` 변경 | `java tools/UpdateVersions.java --jre JavaSE-17` |
+| 두 항목 동시 변경 | `java tools/UpdateVersions.java --version 4.3.3 --jre JavaSE-17` |
+
+※ 명령 끝에 `--dry-run`을 추가하면 파일을 수정하지 않고 변경될 내용만 출력한다.  
+※ 버전은 `.qualifier`를 제외하고 입력한다.  
+※ `Bundle-RequiredExecutionEnvironment`가 `JavaSE-1.8`인 플러그인은 변경하지 않는다.  
+※ `4.3.x-e4.31` 브랜치에서는 충돌을 피하기 위해 버전 변경 커밋을 cherry-pick하지 않고 이 명령을 다시 실행한다.
+
 ## 참조
 
 1. [개발환경 위키가이드](https://www.egovframe.go.kr/wiki/doku.php?id=egovframework:dev4.1:dev4.1)
