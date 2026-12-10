@@ -145,7 +145,7 @@ public class TemplateServiceImpl implements IGenerator {
 
 		GenUtil.addImportSyntax(iptList, "import org.springframework.stereotype.Service;");
 		GenUtil.addImportSyntax(iptList, "import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;");
-		GenUtil.addImportSyntax(iptList, "import jakarta.annotation.Resource;");
+		GenUtil.addImportSyntax(iptList, "import javax.annotation.Resource;");
 		/**************************** 스테레오타입 로직 삽입구 끝 ***************************/
 
 		ipt = GenUtil.getImportSyntax(iptList);
