@@ -194,7 +194,6 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 ※ 명령 끝에 `--dry-run`을 추가하면 파일을 수정하지 않고 변경될 내용만 출력한다.  
 ※ 버전은 `.qualifier`를 제외하고 입력한다.  
 ※ `Bundle-RequiredExecutionEnvironment`가 `JavaSE-1.8`인 플러그인은 변경하지 않는다.  
-※ `4.3.x-e4.31` 브랜치에서는 충돌을 피하기 위해 버전 변경 커밋을 cherry-pick하지 않고 이 명령을 다시 실행한다.
 
 ## 참조
 1. [개발환경 가이드](https://www.egovframe.go.kr/docs/5.0/egovframe-development/)
