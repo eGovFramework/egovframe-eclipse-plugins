@@ -53,11 +53,9 @@ public class UtilityTest {
 		assertTrue(versions[9].isValidVersion());
 		*/
 
-		// �� ���� �� �ֽ����� �˻��Ѵ�.
+		// 한정자가 붙은 버전끼리의 순서를 검사한다.
+		// 숫자 자리 비교와 정식 버전과의 비교는 VersionTest 에서 검증한다.
 		assertTrue(new Version("1.1.1-beta").compareTo(new Version("1.1.1-alpha")) > 0);
-		assertTrue(new Version("2.0.0").compareTo(new Version("10.9.1")) > 0);
-		//assertTrue(new Version("2.1.5-alpha-11").compareTo(new Version("2.1.5-alpha-8")) > 0);
-		assertTrue(new Version("4.2.1a").compareTo(new Version("4.2.1")) > 0);
 		assertTrue(new Version("4.2.1b").compareTo(new Version("4.2.1a")) > 0);
 
 		System.out.println("before...");
