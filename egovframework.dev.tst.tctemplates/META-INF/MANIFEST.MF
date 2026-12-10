@@ -1,0 +1,12 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: eGovFramework TestCase Templates
+Bundle-SymbolicName: egovframework.dev.tst.tctemplates; singleton:=true
+Bundle-Version: 5.0.3.qualifier
+Bundle-Activator: egovframework.dev.tst.tctemplates.Activator
+Bundle-Vendor: MOIS
+Require-Bundle: org.eclipse.ui,
+ org.eclipse.core.runtime
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-ActivationPolicy: lazy
+Automatic-Module-Name: egovframework.dev.tst.tctemplates

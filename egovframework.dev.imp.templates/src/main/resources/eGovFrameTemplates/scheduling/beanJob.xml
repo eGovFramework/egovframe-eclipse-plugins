@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EclipseWork>
+	<wizard>
+		<title>New Detail Bean Job</title>
+
+		<component-page required="true">
+			<!-- NewDetailBeanJob	New Detail Bean Job -->
+			<description>Create Detail Bean Job</description>
+			<group label="Generation File" required="true">
+				<radio name="rdoConfigType" label="Configuration Type : " value="XML" required="true" listener="true">
+					<elements>
+						<option>XML</option>
+						<option>Java</option>
+					</elements>
+				</radio>
+
+				<container name="txtPath" label="File Path: " required="true" type="folder" value="" radio="XML"/>
+				<textfield name="txtFileName" label="File Name: " required="true" value="context-scheduling" radio="XML"/>
+				<container name="txtConfigPackage" label="Config Package: " required="true" type="package" radio="Java"/>
+            	<textfield name="txtClassName" label="Class Name :" required="true" value="EgovConfigScheduling" radio="Java"/>
+			</group>
+			<group label="Configuration" required="true">
+				<textfield name="txtJobName" label="Job Name: " required="true" value="jobDetail" />
+				<type name="txtServiceClass" label="Job Class : " required="true" />
+				<group label="Property" required="true" checkbox="chkProperty">
+					<checkbox name="chkProperty" label="property: " value="true" required="true" />
+					<textfield name="txtPropertyName" label="name: " value="paramSampleJob" required="true" />
+					<textfield name="txtPropertyValue" label="value: " value="SampleJobValue" required="true" />
+				</group>
+			</group>
+		</component-page>
+
+		<output>
+			<template component="txtFileName" velocity="beanJob.vm"
+				extension="xml" container="txtPath">
+				<condition variable="rdoConfigType" value="XML" />
+			</template>
+			<template component="txtClassName" velocity="beanJob-java.vm"
+				extension="java" container="txtConfigPackage">
+				<condition variable="rdoConfigType" value="Java" />
+			</template>
+		</output>
+	</wizard>
+</EclipseWork>
