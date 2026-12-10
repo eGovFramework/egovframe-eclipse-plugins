@@ -287,10 +287,10 @@ public class CustomizeTableCreationPage extends WizardPage {
 					String tableName = tableNameList.get(i);
 					String tableDesc = tableDescMap.get(tableName);
 
-					// TODO 설계 변경 불가로 인한 컨버터 추가
-					String realTabelName = convert2RealTableName(tableName.toUpperCase());
-
-					apiTable = new DeviceAPITable(realTabelName, "", tableDesc);
+					// TODO 설계 변경 불가로 인한 컨버터 추가 -> 설계를 변경하여 컨버터 삭제 2026-12-10
+					//String realTabelName = convert2RealTableName(tableName.toUpperCase());
+					//apiTable = new DeviceAPITable(realTabelName, "", tableDesc);
+					apiTable = new DeviceAPITable(tableName, "", tableDesc);
 
 					tableContentList.add(apiTable);
 				}
@@ -305,55 +305,55 @@ public class CustomizeTableCreationPage extends WizardPage {
 		}
 	}
 
-	// TODO 설계 변환 불가로 인한 임시 컨버터 추가
-	private String convert2RealTableName(String tableName) {
-		String realTableName = "";
-		if ("SAMPLE".equals(tableName))
-			realTableName = "COMTECOPSEQ";//
-		else if ("CONTACT_INFO".equals(tableName))
-			realTableName = "CONTACT_INFO";
-		else if ("GPS".equals(tableName))
-			realTableName = "GPS";
-		else if ("ACCELERATOR".equals(tableName))
-			realTableName = "ACCELERATOR";
-		else if ("COMPASS".equals(tableName))
-			realTableName = "COMPASS";
-		else if ("CAMERA".equals(tableName))
-			realTableName = "CAMERA";
-		else if ("VIBRATOR".equals(tableName))
-			realTableName = "VIBRATOR";
-		else if ("MEDIA".equals(tableName))
-			realTableName = "MEDIA";
-		else if ("FILE_READER_WRITE".equals(tableName))
-			realTableName = "FILE_READER_WRITE";
-		else if ("DEVICE".equals(tableName))
-			realTableName = "DEVICE";
-		else if ("NETWORK".equals(tableName))
-			realTableName = "NETWORK";
-		else if ("INTERFACE".equals(tableName))
-			realTableName = "INTERFACE_EGOV";//
-		else if ("BARCODESCANNER".equals(tableName))
-			realTableName = "BARCODE_INFO";//
-		else if ("DEVICEFILEMGMT".equals(tableName))
-			realTableName = "FILE_DETAIL_INFO";//
-		else if ("FILEOPENER".equals(tableName))
-			realTableName = "FILE_OPENER_LIST";//
-		else if ("JAILBREAKDETECTION".equals(tableName))
-			realTableName = "DETECTION";//
-		else if ("PUSHNOTIFLCATIONS".equals(tableName))
-			realTableName = "PUSH_DEVICE";//
-		else if ("SOCKETIO".equals(tableName))
-			realTableName = "CODE";//
-		else if ("SQLITE".equals(tableName))
-			realTableName = "CODE";//
-		else if ("STREAMINGMEDIA".equals(tableName))
-			realTableName = "CODE";//
-		else if ("UNZIP".equals(tableName))
-			realTableName = "CODE";//
-		else if ("WEBRESOURCEUPDATE".equals(tableName))
-			realTableName = "RESOURCE_UPDATE";//
-		return realTableName;
-	}
+	// TODO 설계 변환 불가로 인한 임시 컨버터 추가 -> 설계를 변경하여 컨버터 삭제 2026-12-10
+	//private String convert2RealTableName(String tableName) {
+	//	String realTableName = "";
+	//	if ("SAMPLE".equals(tableName))
+	//		realTableName = "COMTECOPSEQ";//
+	//	else if ("CONTACT_INFO".equals(tableName))
+	//		realTableName = "CONTACT_INFO";
+	//	else if ("GPS".equals(tableName))
+	//		realTableName = "GPS";
+	//	else if ("ACCELERATOR".equals(tableName))
+	//		realTableName = "ACCELERATOR";
+	//	else if ("COMPASS".equals(tableName))
+	//		realTableName = "COMPASS";
+	//	else if ("CAMERA".equals(tableName))
+	//		realTableName = "CAMERA";
+	//	else if ("VIBRATOR".equals(tableName))
+	//		realTableName = "VIBRATOR";
+	//	else if ("MEDIA".equals(tableName))
+	//		realTableName = "MEDIA";
+	//	else if ("FILE_READER_WRITE".equals(tableName))
+	//		realTableName = "FILE_READER_WRITE";
+	//	else if ("DEVICE".equals(tableName))
+	//		realTableName = "DEVICE";
+	//	else if ("NETWORK".equals(tableName))
+	//		realTableName = "NETWORK";
+	//	else if ("INTERFACE".equals(tableName))
+	//		realTableName = "INTERFACE_EGOV";//
+	//	else if ("BARCODESCANNER".equals(tableName))
+	//		realTableName = "BARCODE_INFO";//
+	//	else if ("DEVICEFILEMGMT".equals(tableName))
+	//		realTableName = "FILE_DETAIL_INFO";//
+	//	else if ("FILEOPENER".equals(tableName))
+	//		realTableName = "FILE_OPENER_LIST";//
+	//	else if ("JAILBREAKDETECTION".equals(tableName))
+	//		realTableName = "DETECTION";//
+	//	else if ("PUSHNOTIFLCATIONS".equals(tableName))
+	//		realTableName = "PUSH_DEVICE";//
+	//	else if ("SOCKETIO".equals(tableName))
+	//		realTableName = "CODE";//
+	//	else if ("SQLITE".equals(tableName))
+	//		realTableName = "CODE";//
+	//	else if ("STREAMINGMEDIA".equals(tableName))
+	//		realTableName = "CODE";//
+	//	else if ("UNZIP".equals(tableName))
+	//		realTableName = "CODE";//
+	//	else if ("WEBRESOURCEUPDATE".equals(tableName))
+	//		realTableName = "RESOURCE_UPDATE";//
+	//	return realTableName;
+	//}
 
 	/**
 	 * 라벨 제공자 클래스
