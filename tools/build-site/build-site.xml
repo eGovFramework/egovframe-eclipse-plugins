@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Command-line equivalent of "Build All" in the Site Map tab of the update/site.xml editor.
+  How to run it is in the description element below. Keep this file ASCII-only.
+-->
+<project name="build-site" default="build" basedir=".">
+
+	<description><![CDATA[
+  It must run inside Eclipse's headless Ant runner, against the workspace that already has
+  the plugin projects imported and the target platform set. Close the Eclipse IDE that has
+  the same workspace open first: a workspace can be used by one Eclipse instance only.
+
+    <eclipse> -nosplash --launcher.suppressErrors \
+        -application org.eclipse.ant.core.antRunner \
+        -data <workspace> -buildfile <workspace>/tools/build-site/build-site.xml
+
+  <eclipse> is the launcher of the Eclipse RCP installation, for example
+  Eclipse-rcp-2026-06.app/Contents/MacOS/eclipse on macOS or eclipsec.exe on Windows.
+  Keep the launcher.suppressErrors option: without it a failed build does not return to the
+  shell, because the launcher opens an error dialog and waits for it to be closed.
+
+  tools/build-site.java puts this command together and runs it:  java tools/build-site.java
+
+  What it does:
+    1. builds every feature listed in site.xml, with its plugins
+    2. publishes them as a p2 repository under the categories defined in site.xml and adds
+       that repository to the site directory (features/, plugins/, artifacts.jar, content.jar)
+    3. rewrites the qualifier of every feature in site.xml ("qualifier" or the time of an
+       earlier build) to the build time (yyyyMMddHHmm)
+
+  Like "Build All", it adds to what the site directory already holds. To start from an
+  empty site, name the clean target first:  ... -buildfile <this file> clean build
+
+  Optional properties:
+    -Dsite.dir=<dir>          directory that holds site.xml and receives the output
+                              (default: the update directory of the repository, which is
+                              ../../update from this file)
+    -Dbuild.qualifier=<text>  qualifier to use instead of the build time
+	]]></description>
+
+	<!-- This file is tools/build-site/build-site.xml, so the repository root is two levels up. -->
+	<dirname property="buildfile.dir" file="${ant.file.build-site}" />
+	<property name="root.dir" location="${buildfile.dir}/../.." />
+	<property name="site.dir" location="${root.dir}/update" />
+	<property name="site.xml" location="${site.dir}/site.xml" />
+	<!-- Repository name that "Build All" uses. -->
+	<property name="site.name" value="Update Site" />
+
+	<target name="init">
+		<fail message="site.xml not found: ${site.xml}">
+			<condition>
+				<not>
+					<available file="${site.xml}" />
+				</not>
+			</condition>
+		</fail>
+		<fail message="Run this file with the Eclipse Ant runner (-application org.eclipse.ant.core.antRunner), or run java tools/build-site.java. See the description at the top of this file.">
+			<condition>
+				<not>
+					<isset property="eclipse.running" />
+				</not>
+			</condition>
+		</fail>
+
+		<tstamp>
+			<format property="build.qualifier" pattern="yyyyMMddHHmm" />
+		</tstamp>
+		<property name="stage.dir" location="${java.io.tmpdir}/egovframe-build-site/${build.qualifier}" />
+		<property name="export.dir" location="${stage.dir}/export" />
+		<property name="repo.dir" location="${stage.dir}/repo" />
+		<property name="stage.site.xml" location="${stage.dir}/site.xml" />
+
+		<!-- Repeated <feature id="..."> elements become one comma-separated property. -->
+		<xmlproperty file="${site.xml}" prefix="sitexml" collapseAttributes="true" />
+		<fail message="No feature is listed in ${site.xml}">
+			<condition>
+				<not>
+					<isset property="sitexml.site.feature.id" />
+				</not>
+			</condition>
+		</fail>
+		<property name="feature.ids" value="${sitexml.site.feature.id}" />
+
+		<echo message="site.xml  : ${site.xml}" />
+		<echo message="qualifier : ${build.qualifier}" />
+		<echo message="features  : ${feature.ids}" />
+	</target>
+
+	<!-- Optional: remove the output of earlier builds from the site directory. -->
+	<target name="clean" depends="init">
+		<delete dir="${site.dir}/features" />
+		<delete dir="${site.dir}/plugins" />
+		<delete file="${site.dir}/content.jar" />
+		<delete file="${site.dir}/artifacts.jar" />
+	</target>
+
+	<!--
+	  1. Same export operation that "Build All" runs, written to a staging directory.
+	     Folder form is asked for so that the publisher of step 3 packs the feature JARs
+	     itself, as "Build All" does. Plug-ins still come out as JARs.
+	-->
+	<target name="export" depends="init">
+		<delete dir="${stage.dir}" quiet="true" />
+		<mkdir dir="${export.dir}" />
+		<pde.exportFeatures
+			features="${feature.ids}"
+			destination="${export.dir}"
+			exportType="directory"
+			useJARFormat="false"
+			exportSource="false"
+			allowBinaryCycles="true"
+			qualifier="${build.qualifier}" />
+
+		<!-- The export task does not fail the build by itself, so check its result here. -->
+		<fail message="The export left compile errors. See ${export.dir}/logs.zip">
+			<condition>
+				<available file="${export.dir}/logs.zip" />
+			</condition>
+		</fail>
+		<fail message="The export produced no feature in ${export.dir}/features">
+			<condition>
+				<resourcecount when="less" count="1">
+					<fileset dir="${export.dir}" includes="features/*/feature.xml" erroronmissingdir="false" />
+				</resourcecount>
+			</condition>
+		</fail>
+	</target>
+
+	<!--
+	  2. Work on a copy of site.xml, so that the real one changes only after everything else
+	     has succeeded. Only the qualifier is rewritten: major.minor.micro stays as it is.
+	-->
+	<target name="site" depends="export">
+		<copy file="${site.xml}" tofile="${stage.site.xml}" overwrite="true" />
+		<replaceregexp file="${stage.site.xml}" encoding="UTF-8" flags="gs"
+			match="(&lt;feature\b[^&gt;]*?\burl=&quot;features/[^&quot;]*_\d+\.\d+\.\d+)\.[^&quot;]*\.jar&quot;"
+			replace="\1.${build.qualifier}.jar&quot;" />
+		<replaceregexp file="${stage.site.xml}" encoding="UTF-8" flags="gs"
+			match="(&lt;feature\b[^&gt;]*?\bversion=&quot;\d+\.\d+\.\d+)\.[^&quot;]*&quot;"
+			replace="\1.${build.qualifier}&quot;" />
+	</target>
+
+	<!--
+	  3. Publish the export as a p2 repository, then add it to the site directory.
+	     The second step exists because only p2.mirror can give the repository a name;
+	     without it the name would be the absolute path of the build machine.
+	-->
+	<target name="publish" depends="site">
+		<mkdir dir="${repo.dir}" />
+		<makeurl property="repo.dir.url" file="${repo.dir}" />
+		<makeurl property="site.dir.url" file="${site.dir}" />
+		<makeurl property="stage.site.xml.url" file="${stage.site.xml}" />
+		<eclipse.publish.featuresAndBundles
+			repository="${repo.dir.url}"
+			site="${stage.site.xml.url}"
+			compress="false">
+			<features dir="${export.dir}/features" includes="*" />
+			<bundles dir="${export.dir}/plugins" includes="*" />
+		</eclipse.publish.featuresAndBundles>
+
+		<!--
+		  "Build All" publishes every plug-in with the install instruction zipped=true, so
+		  that p2 unpacks it into a folder when it is installed. That is its default for a
+		  plug-in whose feature.xml entry sets no unpack attribute and whose manifest has no
+		  Eclipse-BundleShape header. The publisher task above leaves the instruction out
+		  for a plug-in JAR, so it is added to the metadata here. The two exceptions to the
+		  default are not handled, so the build stops if one of them appears.
+		-->
+		<fail message="A feature.xml sets unpack=&quot;false&quot;, or a plug-in manifest has an Eclipse-BundleShape header. build-site.xml marks every plug-in as unpacked and cannot build this site the way Build All does.">
+			<condition>
+				<or>
+					<resourcecount when="greater" count="0">
+						<fileset dir="${export.dir}/features" includes="*/feature.xml">
+							<containsregexp expression="unpack\s*=\s*&quot;false&quot;" />
+						</fileset>
+					</resourcecount>
+					<resourcecount when="greater" count="0">
+						<fileset dir="${root.dir}" includes="*/META-INF/MANIFEST.MF">
+							<contains text="Eclipse-BundleShape" />
+						</fileset>
+					</resourcecount>
+				</or>
+			</condition>
+		</fail>
+		<replaceregexp file="${repo.dir}/content.xml" encoding="UTF-8" flags="gs"
+			match="(&lt;touchpoint id='org\.eclipse\.equinox\.p2\.osgi' version='[^']*'/&gt;)(?:\s*&lt;touchpointData size='\d+'/&gt;)?(\s*&lt;/unit&gt;)"
+			replace="\1&lt;touchpointData size='1'&gt;&lt;instructions size='1'&gt;&lt;instruction key='zipped'&gt;true&lt;/instruction&gt;&lt;/instructions&gt;&lt;/touchpointData&gt;\2" />
+		<loadfile property="repo.content" srcFile="${repo.dir}/content.xml" encoding="UTF-8" />
+		<fail message="The plug-in metadata in ${repo.dir}/content.xml does not have the expected form, so zipped=true could not be added.">
+			<condition>
+				<or>
+					<not>
+						<contains string="${repo.content}" substring="&lt;touchpoint id='org.eclipse.equinox.p2.osgi'" />
+					</not>
+					<matches string="${repo.content}" singleline="true"
+						pattern="p2\.osgi' version='[^']*'/&gt;\s*(&lt;touchpointData size='\d+'/&gt;\s*)?&lt;/unit&gt;" />
+				</or>
+			</condition>
+		</fail>
+
+		<!--
+		  The publisher task also records checksums and artifact.size for every plug-in JAR,
+		  which "Build All" does not: it records download.size only. They are removed here to
+		  give the same artifact descriptors. Without checksums a JAR can also be signed or
+		  replaced after the build without making the site fail to install. To keep them,
+		  delete this replaceregexp and the fail element after it. The size attribute of the
+		  enclosing properties element is left as it is: p2.mirror writes it again.
+		-->
+		<replaceregexp file="${repo.dir}/artifacts.xml" encoding="UTF-8" flags="g"
+			match="\s*&lt;property name='(?:download\.checksum\.[^']*|download\.md5|artifact\.size)' value='[^']*'/&gt;"
+			replace="" />
+		<fail message="The checksums and artifact.size could not be removed from ${repo.dir}/artifacts.xml">
+			<condition>
+				<or>
+					<resourcecontains resource="${repo.dir}/artifacts.xml" substring="download.checksum" />
+					<resourcecontains resource="${repo.dir}/artifacts.xml" substring="artifact.size" />
+				</or>
+			</condition>
+		</fail>
+
+		<!--
+		  The log file keeps the console readable: p2.mirror reports every dependency on a
+		  bundle outside this site (org.eclipse.ui and so on) as unsatisfied, which is
+		  expected here. A real mirroring error still fails the build.
+		-->
+		<p2.mirror log="${stage.dir}/mirror.log">
+			<source location="${repo.dir.url}" />
+			<destination kind="metadata" location="${site.dir.url}" name="${site.name}" compressed="true" append="true" />
+			<destination kind="artifact" location="${site.dir.url}" name="${site.name}" compressed="true" append="true" />
+		</p2.mirror>
+
+		<fail message="The p2 metadata was not written to ${site.dir}">
+			<condition>
+				<not>
+					<and>
+						<available file="${site.dir}/content.jar" />
+						<available file="${site.dir}/artifacts.jar" />
+					</and>
+				</not>
+			</condition>
+		</fail>
+
+		<!-- Every feature URL of the new site.xml must point at a JAR that now exists. -->
+		<xmlproperty file="${stage.site.xml}" prefix="built" collapseAttributes="true" />
+		<resourcecount property="count.listed">
+			<tokens>
+				<string value="${built.site.feature.url}" />
+				<stringtokenizer delims="," />
+			</tokens>
+		</resourcecount>
+		<resourcecount property="count.built">
+			<fileset dir="${site.dir}" includes="${built.site.feature.url}" />
+		</resourcecount>
+		<fail message="site.xml lists ${count.listed} feature(s), but only ${count.built} of their JARs were built. Check that every version in site.xml has the same major.minor.micro as its feature.xml. site.xml was left unchanged; the rewritten copy is ${stage.site.xml}">
+			<condition>
+				<not>
+					<equals arg1="${count.listed}" arg2="${count.built}" />
+				</not>
+			</condition>
+		</fail>
+	</target>
+
+	<!-- 4. Point site.xml at the versions that were just built. -->
+	<target name="build" depends="publish">
+		<copy file="${stage.site.xml}" tofile="${site.xml}" overwrite="true" />
+		<delete dir="${stage.dir}" quiet="true" />
+		<echo message="Built the update site in ${site.dir} (qualifier ${build.qualifier})" />
+	</target>
+
+</project>
