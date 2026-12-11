@@ -58,9 +58,8 @@ public class DeviceAPITemplateInfo {
     
     /* Table 변경시 유의해야 할 것들
      * egovframework.hdev.imp.ide.wizards.examples.DeviceAPITemplateInfo HDEV_TABLES_COUNT
-     * egovframework.hdev.imp.ide.wizards.examples.DeviceAPITemplateInfo FIELD들 (table*, table*desc
+     * egovframework.hdev.imp.ide.wizards.examples.DeviceAPITemplateInfo FIELD들 (table*, table*desc)
      * egovframework.hdev.imp.ide.wizards.examples.examples.properties 프로퍼티 항목들 (table*, table*desc)
-     * egovframework.hdev.imp.ide.pages.GenerateTemplatePage getTableInputItems()의 fileNames
      * egovframework.hdev.imp.ide.wizards.examples.DeviceAPITemplateInfo getTableList()
      * egovframework.hdev.imp.ide.pages.CustomizeTableCreationPage convert2RealTableName() -> 설계를 변경하여 컨버터 삭제 2026-12-10
      * */
@@ -138,95 +137,6 @@ public class DeviceAPITemplateInfo {
     public static String table19desc;
     public static String table20desc;
 
-    
-    //public static String template1name;
-    //public static String template1desc;
-    //public static String template1example;
-    //
-    //public static String template2name;
-    //public static String template2desc;
-    //public static String template2example;
-    //
-    //public static String template3name;
-    //public static String template3desc;
-    //public static String template3example;
-    //
-    //public static String template4name;
-    //public static String template4desc;
-    //public static String template4example;
-    //
-    //public static String template5name;
-    //public static String template5desc;
-    //public static String template5example;
-    //
-    //public static String template6name;
-    //public static String template6desc;
-    //public static String template6example;
-    //
-    //public static String template7name;
-    //public static String template7desc;
-    //public static String template7example;
-    //
-    //public static String template8name;
-    //public static String template8desc;
-    //public static String template8example;
-    //
-    //public static String template9name;
-    //public static String template9desc;
-    //public static String template9example;
-    //
-    //public static String template10name;
-    //public static String template10desc;
-    //public static String template10example;
-    //
-    //public static String template11name;
-    //public static String template11desc;
-    //public static String template11example;
-    //
-    //public static String template12name;
-    //public static String template12desc;
-    //public static String template12example;
-    //
-    //public static String template13name;
-    //public static String template13desc;
-    //public static String template13example;
-    //
-    //public static String template14name;
-    //public static String template14desc;
-    //public static String template14example;
-    //
-    //public static String template15name;
-    //public static String template15desc;
-    //public static String template15example;
-    //
-    //public static String template16name;
-    //public static String template16desc;
-    //public static String template16example;
-    //
-    //public static String template17name;
-    //public static String template17desc;
-    //public static String template17example;
-    //
-    //public static String template18name;
-    //public static String template18desc;
-    //public static String template18example;
-    //
-    //public static String template19name;
-    //public static String template19desc;
-    //public static String template19example;
-    //
-    //public static String template20name;
-    //public static String template20desc;
-    //public static String template20example;
-    //
-    //public static String template21name;
-    //public static String template21desc;
-    //public static String template21example;
-    //
-    //public static String template22name;
-    //public static String template22desc;
-    //public static String template22example;
-
     /**
      * 리소스 번들로 부터 속성 값 읽어오기
      */
@@ -240,120 +150,12 @@ public class DeviceAPITemplateInfo {
         }
     }
     
-    ///**
-    // * 템플릿 정보 가져오기
-    // * @param tamplateName
-    // * @return HashMap<String,String>
-    // * @throws Exception 
-    // */
-    //public static HashMap<String, String> getTemplateInfo(String tamplateName) throws Exception {
-    //	
-    //	HashMap<String, String> map =  new HashMap<String, String>();
-    //	
-    //	String templateType = "";
-    //	
-    //	if("Sample_Template".equals(tamplateName)) {
-    //		
-    //		templateType = "template1";
-    //	} else if("Contacts".equals(tamplateName)) {
-    //		
-    //		templateType = "template2";
-    //	} else if("GPS".equals(tamplateName)) {
-    //		
-    //		templateType = "template3";
-    //	} else if("Accelerator".equals(tamplateName)) {
-    //		
-    //		templateType = "template4";
-    //	} else if("Compass".equals(tamplateName)) {
-    //		
-    //		templateType = "template5";
-    //	} else if("Camera".equals(tamplateName)) {
-    //		
-    //		templateType = "template6";
-    //	} else if("Vibrator".equals(tamplateName)) {
-    //		
-    //		templateType = "template7";
-    //	} else if("Media".equals(tamplateName)) {
-    //		
-    //		templateType = "template8";
-    //	} else if("FileReadWriter".equals(tamplateName)) {
-    //		
-    //		templateType = "template9";
-    //	} else if("Device".equals(tamplateName)) {
-    //		
-    //		templateType = "template10";
-    //	} else if("Network".equals(tamplateName)) {
-    //		
-    //		templateType = "template11";
-    //	} else if("Interface".equals(tamplateName)) {
-    //		
-    //		templateType = "template12";    		
-    //	} else if("BarcodeScanner".equals(tamplateName)) {
-    //		
-    //		templateType = "template13";
-    //	} else if("DeviceFilemgmt".equals(tamplateName)) {
-    //		
-    //		templateType = "template14";
-    //	} else if("FileOpener".equals(tamplateName)) {
-    //		
-    //		templateType = "template15";
-    //	} else if("JailBreakDetection".equals(tamplateName)) {
-    //		
-    //		templateType = "template16";
-    //	} else if("PushNotiflcations".equals(tamplateName)) {
-    //		
-    //		templateType = "template17";
-    //	} else if("SocketIO".equals(tamplateName)) {
-    //		
-    //		templateType = "template18";
-    //	} else if("Sqlite".equals(tamplateName)) {
-    //		
-    //		templateType = "template19";
-    //	} else if("StreamingMedia".equals(tamplateName)) {
-    //		
-    //		templateType = "template20";
-    //	} else if("UnZip".equals(tamplateName)) {
-    //		
-    //		templateType = "template21";
-    //	} else if("WebResourceUpdate".equals(tamplateName)) {
-    //		
-    //		templateType = "template22";
-    //	} 
-    //	
-    //	Class<DeviceAPITemplateInfo> c = DeviceAPITemplateInfo.class;
-    //	
-    //	map.put("name", c.getField(templateType + "name").get(c).toString());
-    //	map.put("desc", c.getField(templateType + "desc").get(c).toString());
-    //	map.put("example", c.getField(templateType + "example").get(c).toString());
-    //	
-    //	return map;
-    //}
-    
     public static List<String> getTableList() throws Exception {
     	
     	Class<DeviceAPITemplateInfo> c = DeviceAPITemplateInfo.class;
     	List<String> tableList = new ArrayList<String>();
     	
     	for(int i=1; i< HDEV_TABLES_COUNT+1 ; i++) {
-    		
-    		//switch (i) {
-	    	//	case 2:  // CONTACT_INFO                         (v5.0 no longer use)
-	    	//	case 5:  // COMPASS                              (v5.0 no longer use)
-	    	//	case 6:  // CAMERA                               (v5.0 no longer use)
-	    	//	case 7:  // VIBRATOR                             (v5.0 no longer use)
-	    	//	case 13: // BARCODESCANNER -> BARCODE_INFO       (v5.0 no longer use)
-	    	//	case 16: // JAILBREAKDETECTION -> DETECTION      (v5.0 no longer use)
-	    	//	case 17: // PUSHNOTIFLCATIONS -> PUSH_DEVICE     (v5.0 no longer use)
-	        //    case 18: // SOCKETIO -> CODE
-	        //    case 19: // SQLITE -> CODE
-	        //    case 20: // STREAMINGMEDIA -> CODE
-	        //    case 21: // UNZIP -> CODE
-	        //    case 22: // WEBRESOURCEUPDATE -> RESOURCE_UPDATE (v5.0 no longer use)
-	        //        break;
-	        //    default:
-	        //		tableList.add(c.getField("table" + i).get(c).toString());
-	        //        break;
-    		//}
     		
             tableList.add(c.getField("table" + i).get(c).toString());
 
