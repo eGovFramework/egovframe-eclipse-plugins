@@ -22,10 +22,12 @@
   tools/build-site.java puts this command together and runs it:  java tools/build-site.java
 
   What it does:
-    1. builds every feature listed in site.xml, with its plugins
-    2. publishes them as a p2 repository under the categories defined in site.xml and adds
+    1. refreshes and builds the workspace, so that the output folder (bin/) of every
+       project is current
+    2. builds every feature listed in site.xml, with its plugins
+    3. publishes them as a p2 repository under the categories defined in site.xml and adds
        that repository to the site directory (features/, plugins/, artifacts.jar, content.jar)
-    3. rewrites the qualifier of every feature in site.xml ("qualifier" or the time of an
+    4. rewrites the qualifier of every feature in site.xml ("qualifier" or the time of an
        earlier build) to the build time (yyyyMMddHHmm)
 
   Like "Build All", it adds to what the site directory already holds. To start from an
@@ -95,11 +97,25 @@
 	</target>
 
 	<!--
-	  1. Same export operation that "Build All" runs, written to a staging directory.
-	     Folder form is asked for so that the publisher of step 3 packs the feature JARs
+	  1. Bring the workspace up to date. The export builds one feature at a time, and when
+	     it compiles a plug-in it takes the classes of the plug-ins that belong to other
+	     features from their output folders (bin/), as "Build All" does. In the IDE the
+	     automatic build keeps those folders current. Nothing does that in a headless run,
+	     so the workspace is refreshed and built here. Without this step a checkout that
+	     was never built in the IDE does not compile, and after a change made outside
+	     Eclipse the plug-ins are compiled against the old classes of their dependencies.
+	-->
+	<target name="workspace" depends="init">
+		<eclipse.refreshLocal resource="/" depth="infinite" />
+		<eclipse.incrementalBuild kind="incremental" />
+	</target>
+
+	<!--
+	  2. Same export operation that "Build All" runs, written to a staging directory.
+	     Folder form is asked for so that the publisher of step 4 packs the feature JARs
 	     itself, as "Build All" does. Plug-ins still come out as JARs.
 	-->
-	<target name="export" depends="init">
+	<target name="export" depends="workspace">
 		<delete dir="${stage.dir}" quiet="true" />
 		<mkdir dir="${export.dir}" />
 		<pde.exportFeatures
@@ -112,7 +128,7 @@
 			qualifier="${build.qualifier}" />
 
 		<!-- The export task does not fail the build by itself, so check its result here. -->
-		<fail message="The export left compile errors. See ${export.dir}/logs.zip">
+		<fail message="The export left compile errors. See ${export.dir}/logs.zip (it holds the log of the last feature that failed only; earlier features may have failed too)">
 			<condition>
 				<available file="${export.dir}/logs.zip" />
 			</condition>
@@ -127,7 +143,7 @@
 	</target>
 
 	<!--
-	  2. Work on a copy of site.xml, so that the real one changes only after everything else
+	  3. Work on a copy of site.xml, so that the real one changes only after everything else
 	     has succeeded. Only the qualifier is rewritten: major.minor.micro stays as it is.
 	-->
 	<target name="site" depends="export">
@@ -141,7 +157,7 @@
 	</target>
 
 	<!--
-	  3. Publish the export as a p2 repository, then add it to the site directory.
+	  4. Publish the export as a p2 repository, then add it to the site directory.
 	     The second step exists because only p2.mirror can give the repository a name;
 	     without it the name would be the absolute path of the build machine.
 	-->
@@ -165,6 +181,11 @@
 		  Eclipse-BundleShape header. The publisher task above leaves the instruction out
 		  for a plug-in JAR, so it is added to the metadata here. The two exceptions to the
 		  default are not handled, so the build stops if one of them appears.
+
+		  The unit of a plug-in has one of two forms, depending on the p2 version. Newer
+		  ones (seen with Eclipse 2025-12 and 2026-06) write no instruction at all, older
+		  ones (seen with Eclipse 2024-09 and 2025-03) write a "manifest" instruction. The first
+		  replaceregexp below handles the newer form, the second one the older form.
 		-->
 		<fail message="A feature.xml sets unpack=&quot;false&quot;, or a plug-in manifest has an Eclipse-BundleShape header. build-site.xml marks every plug-in as unpacked and cannot build this site the way Build All does.">
 			<condition>
@@ -185,16 +206,47 @@
 		<replaceregexp file="${repo.dir}/content.xml" encoding="UTF-8" flags="gs"
 			match="(&lt;touchpoint id='org\.eclipse\.equinox\.p2\.osgi' version='[^']*'/&gt;)(?:\s*&lt;touchpointData size='\d+'/&gt;)?(\s*&lt;/unit&gt;)"
 			replace="\1&lt;touchpointData size='1'&gt;&lt;instructions size='1'&gt;&lt;instruction key='zipped'&gt;true&lt;/instruction&gt;&lt;/instructions&gt;&lt;/touchpointData&gt;\2" />
-		<loadfile property="repo.content" srcFile="${repo.dir}/content.xml" encoding="UTF-8" />
-		<fail message="The plug-in metadata in ${repo.dir}/content.xml does not have the expected form, so zipped=true could not be added.">
+		<replaceregexp file="${repo.dir}/content.xml" encoding="UTF-8" flags="gs"
+			match="(&lt;touchpoint id='org\.eclipse\.equinox\.p2\.osgi' version='[^']*'/&gt;\s*&lt;touchpointData size='1'&gt;\s*&lt;instructions size=)'1'&gt;(\s*)(&lt;instruction key='manifest'&gt;)"
+			replace="\1'2'&gt;\2&lt;instruction key='zipped'&gt;true&lt;/instruction&gt;\2\3" />
+
+		<!--
+		  Every unit that is installed by the OSGi touchpoint (the plug-ins and the feature
+		  JARs) must now have the instruction. Both markers appear on one line per unit, so
+		  the two line counts must be equal. They differ when the metadata has a form that
+		  neither replaceregexp above knows.
+		-->
+		<loadfile property="count.osgi.units" srcFile="${repo.dir}/content.xml" encoding="UTF-8">
+			<filterchain>
+				<linecontains>
+					<contains value="&lt;touchpoint id='org.eclipse.equinox.p2.osgi'" />
+				</linecontains>
+				<tokenfilter>
+					<replaceregex pattern=".*" replace="x" />
+				</tokenfilter>
+				<striplinebreaks />
+			</filterchain>
+		</loadfile>
+		<loadfile property="count.zipped.units" srcFile="${repo.dir}/content.xml" encoding="UTF-8">
+			<filterchain>
+				<linecontains>
+					<contains value="&lt;instruction key='zipped'&gt;" />
+				</linecontains>
+				<tokenfilter>
+					<replaceregex pattern=".*" replace="x" />
+				</tokenfilter>
+				<striplinebreaks />
+			</filterchain>
+		</loadfile>
+		<fail message="The plug-in metadata in ${repo.dir}/content.xml does not have a form that build-site.xml knows, so zipped=true could not be added to every plug-in. This can happen with an Eclipse version it was not tested with.">
 			<condition>
-				<or>
-					<not>
-						<contains string="${repo.content}" substring="&lt;touchpoint id='org.eclipse.equinox.p2.osgi'" />
-					</not>
-					<matches string="${repo.content}" singleline="true"
-						pattern="p2\.osgi' version='[^']*'/&gt;\s*(&lt;touchpointData size='\d+'/&gt;\s*)?&lt;/unit&gt;" />
-				</or>
+				<not>
+					<and>
+						<isset property="count.osgi.units" />
+						<isset property="count.zipped.units" />
+						<equals arg1="${count.osgi.units}" arg2="${count.zipped.units}" />
+					</and>
+				</not>
 			</condition>
 		</fail>
 
@@ -260,7 +312,7 @@
 		</fail>
 	</target>
 
-	<!-- 4. Point site.xml at the versions that were just built. -->
+	<!-- 5. Point site.xml at the versions that were just built. -->
 	<target name="build" depends="publish">
 		<copy file="${stage.site.xml}" tofile="${site.xml}" overwrite="true" />
 		<delete dir="${stage.dir}" quiet="true" />
