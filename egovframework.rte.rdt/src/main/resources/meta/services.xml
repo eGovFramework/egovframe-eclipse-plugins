@@ -1,4 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+    실행환경 v5.1.0 기준 layer별 서비스 목록
+
+    layer                         서비스
+    ============================  ==========================================================
+
+    Core                          Foundation Common
+
+    Foundation (실행환경)         Server Security, Encryption/Decryption, Excel, File Handling,
+                                  XML Manipulation, String Util, Id Generation, logging Service,
+                                  property, Access Control, Reactive
+
+    Foundation (외부 라이브러리)  Cache, Compress/Decompress, File Upload/Download, FTP, LOGGING,
+                                  Mail, Marshalling/Unmarshalling, Object Pooling, Scheduling
+
+    Presentation                  MVC, Reactive
+
+    Persistence                   Data Access, JPA, MongoDB, Reactive Cassandra, Reactive MongoDB,
+                                  Reactive R2DBC, Reactive Redis, ORM
+
+    Integration                   Integration, Web Service, Web Service Interface
+
+    Batch                         Batch Process
+
+    AI                            AI Core, LangChain4j Adapter, Spring AI Adapter
+-->
 <services>
 
 	<service>
@@ -16,7 +42,7 @@
 			<dependency>org.egovframe.rte.egovframe-rte-fdl-security</dependency>
 		</dependencies>
 	</service>
-    
+
     <service>
         <layer>Foundation</layer>
         <name>Encryption/Decryption</name>
@@ -40,7 +66,7 @@
             <dependency>org.egovframe.rte.egovframe-rte-fdl-filehandling</dependency>
         </dependencies>
     </service>
-    
+
     <service>
         <layer>Foundation</layer>
         <name>XML Manipulation</name>
@@ -48,7 +74,7 @@
             <dependency>org.egovframe.rte.egovframe-rte-fdl-xml</dependency>
         </dependencies>
     </service>
-    
+
     <service>
         <layer>Foundation</layer>
         <name>String Util</name>
@@ -56,7 +82,7 @@
             <dependency>org.egovframe.rte.egovframe-rte-fdl-string</dependency>
         </dependencies>
     </service>
-        
+
     <service>
         <layer>Foundation</layer>
         <name>Id Generation</name>
@@ -64,7 +90,7 @@
             <dependency>org.egovframe.rte.egovframe-rte-fdl-idgnr</dependency>
         </dependencies>
     </service>
-    
+
     <service>
         <layer>Foundation</layer>
         <name>logging Service</name>
@@ -72,7 +98,7 @@
             <dependency>org.egovframe.rte.egovframe-rte-fdl-logging</dependency>
         </dependencies>
     </service>
-    
+
     <service>
         <layer>Foundation</layer>
         <name>property</name>
@@ -80,64 +106,31 @@
             <dependency>org.egovframe.rte.egovframe-rte-fdl-property</dependency>
         </dependencies>
     </service>
-        
+
     <service>
-        <layer>Presentation</layer>
-        <name>MVC</name>
+        <layer>Foundation</layer>
+        <name>Access Control</name>
         <dependencies>
-            <dependency>org.egovframe.rte.egovframe-rte-ptl-mvc</dependency>
-            <dependency>commons-validator.commons-validator</dependency>
+            <dependency>org.egovframe.rte.egovframe-rte-fdl-access</dependency>
         </dependencies>
     </service>
-        
+
     <service>
-        <layer>Batch</layer>
-        <name>Batch Process</name>
+        <layer>Foundation</layer>
+        <name>Reactive</name>
         <dependencies>
-            <dependency>org.egovframe.rte.egovframe-rte-bat-core</dependency>
+            <dependency>org.egovframe.rte.egovframe-rte-fdl-reactive</dependency>
         </dependencies>
     </service>
-    
-    <service>
-        <name>Integration</name>
-        <layer>Integration</layer>
-        <dependencies>
-            <dependency>org.egovframe.rte.egovframe-rte-itl-integration</dependency>
-        </dependencies>
-    </service>
-    
-    <service>
-        <layer>Integration</layer>
-        <name>Web Service</name>
-        <dependencies>
-            <dependency>org.egovframe.rte.egovframe-rte-itl-webservice</dependency>
-        </dependencies>
-    </service>
-    
-    <service>
-        <layer>Persistence</layer>
-        <name>Data Access</name>
-        <dependencies>
-            <dependency>org.egovframe.rte.egovframe-rte-psl-dataaccess</dependency>
-        </dependencies>
-    </service>
-    
-    <service>
-        <layer>Persistence</layer>
-        <name>JPA</name>
-        <dependencies>
-            <dependency>org.egovframe.rte.egovframe-rte-psl-data-jpa</dependency>
-        </dependencies>
-    </service>
-	
+
 	<service>
 		<layer>Foundation</layer>
 		<name>Cache</name>
 		<dependencies>
-			<dependency>net.sf.ehcache.ehcache</dependency>
+			<dependency>org.ehcache.ehcache</dependency>
 		</dependencies>
 	</service>
-	
+
 	<service>
 		<layer>Foundation</layer>
 		<name>Compress/Decompress</name>
@@ -150,10 +143,10 @@
 		<layer>Foundation</layer>
 		<name>File Upload/Download</name>
 		<dependencies>
-			<dependency>org.apache.commons.commons-fileupload2-jakarta-servlet6</dependency>
+			<dependency>org.apache.commons.commons-fileupload2-jakarta-servlet5</dependency>
 		</dependencies>
 	</service>
-	
+
 	<service>
 		<layer>Foundation</layer>
 		<name>FTP</name>
@@ -161,6 +154,7 @@
 			<dependency>org.apache.commons.commons-vfs2</dependency>
 		</dependencies>
 	</service>
+
 	<service>
 		<layer>Foundation</layer>
 		<name>LOGGING</name>
@@ -173,7 +167,7 @@
 			<dependency>junit.junit</dependency>
 		</dependencies>
 	</service>
-	
+
 	<service>
 		<layer>Foundation</layer>
 		<name>Mail</name>
@@ -181,7 +175,7 @@
 			<dependency>org.apache.commons.commons-email</dependency>
 		</dependencies>
 	</service>
-	
+
 	<service>
 		<layer>Foundation</layer>
 		<name>Marshalling/Unmarshalling</name>
@@ -203,7 +197,7 @@
 			<dependency>org.apache.commons.commons-pool2</dependency>
 		</dependencies>
 	</service>
-	
+
 	<service>
 		<layer>Foundation</layer>
 		<name>Scheduling</name>
@@ -211,16 +205,106 @@
 			<dependency>org.quartz-scheduler.quartz</dependency>
 		</dependencies>
 	</service>
-    
+
+    <service>
+        <layer>Presentation</layer>
+        <name>MVC</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-ptl-mvc</dependency>
+            <dependency>commons-validator.commons-validator</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Presentation</layer>
+        <name>Reactive</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-ptl-reactive</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>Data Access</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-dataaccess</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>JPA</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-data-jpa</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>MongoDB</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-data-mongodb</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>Reactive Cassandra</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-reactive-cassandra</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>Reactive MongoDB</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-reactive-mongodb</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>Reactive R2DBC</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-reactive-r2dbc</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Persistence</layer>
+        <name>Reactive Redis</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-psl-reactive-redis</dependency>
+        </dependencies>
+    </service>
+
     <service>
         <layer>Persistence</layer>
         <name>ORM</name>
         <dependencies>
         	<dependency>org.springframework.spring-orm</dependency>
-            <dependency>org.hibernate.hibernate-core</dependency>
+            <dependency>org.hibernate.orm.hibernate-core</dependency>
             <dependency>org.hibernate.validator.hibernate-validator</dependency>
         </dependencies>
     </service>
+
+    <service>
+        <name>Integration</name>
+        <layer>Integration</layer>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-itl-integration</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>Integration</layer>
+        <name>Web Service</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-itl-webservice</dependency>
+        </dependencies>
+    </service>
+
     <service>
 		<layer>Integration</layer>
 		<name>Web Service Interface</name>
@@ -229,5 +313,37 @@
 			<dependency>org.apache.cxf.cxf-rt-transports-http-jetty</dependency>
 		</dependencies>
 	</service>
-	
+
+    <service>
+        <layer>Batch</layer>
+        <name>Batch Process</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-bat-core</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>AI</layer>
+        <name>AI Core</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-ai-core</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>AI</layer>
+        <name>LangChain4j Adapter</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-ai-langchain4j</dependency>
+        </dependencies>
+    </service>
+
+    <service>
+        <layer>AI</layer>
+        <name>Spring AI Adapter</name>
+        <dependencies>
+            <dependency>org.egovframe.rte.egovframe-rte-ai-springai</dependency>
+        </dependencies>
+    </service>
+
 </services>
