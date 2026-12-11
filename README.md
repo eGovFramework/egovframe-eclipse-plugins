@@ -196,6 +196,64 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 ※ 버전은 `.qualifier`를 제외하고 입력한다.  
 ※ `Bundle-RequiredExecutionEnvironment`가 `JavaSE-1.8`인 플러그인은 변경하지 않는다.
 
+## 업데이트 사이트 빌드
+
+`update/site.xml` 편집기의 **Build All**과 같은 작업을 명령줄에서 실행한다. `tools/build-site.java`가 운영체제에 맞는 Eclipse RCP를 찾아서 `tools/build-site/build-site.xml`을 실행한다. JDK 11 이상이 필요하며, 저장소 최상위 폴더에서 실행한다.
+
+### 준비
+
+- 플러그인 프로젝트 import와 Target 설정을 마친 Eclipse RCP의 workspace가 있어야 한다. 저장소 폴더가 workspace가 아니라면 `--workspace` 옵션으로 workspace 폴더를 지정한다.
+- 같은 workspace를 사용하는 Eclipse를 먼저 종료한다. 하나의 workspace는 하나의 Eclipse만 사용할 수 있다.
+- Eclipse RCP는 저장소 폴더와 같은 위치에 둔다. 다른 위치에 있다면 `--eclipse` 옵션으로 지정한다.
+
+| 운영체제 | Eclipse RCP의 기본 위치 (저장소 최상위 폴더 기준) |
+|---|---|
+| macOS | `../*.app/Contents/MacOS/eclipse` |
+| Windows | `../eclipse/eclipsec.exe` |
+| Linux | `../eclipse/eclipse` |
+
+### 실행
+
+| 작업 | 명령 |
+|---|---|
+| 이전 결과물을 지우고 빌드 | `java tools/build-site.java` |
+| 이전 결과물을 남겨 두고 빌드 | `java tools/build-site.java build` |
+| 실행할 명령만 출력 | `java tools/build-site.java --dry-run` |
+| 도움말 출력 | `java tools/build-site.java --help` |
+
+빌드가 끝나면 `update` 폴더에 `features/`, `plugins/`, `content.jar`, `artifacts.jar`가 만들어지고, `update/site.xml`에 있는 피쳐 버전의 qualifier가 빌드 시각(`yyyyMMddHHmm`)으로 바뀐다.
+
+### 옵션
+
+| 옵션 | 설명 | 기본값 |
+|---|---|---|
+| `--os` | 운영체제. `macos`, `windows`, `linux` 중 하나 | 실행 중인 운영체제 |
+| `--eclipse` | Eclipse RCP 실행 파일. macOS에서는 `.app` 폴더를 지정해도 된다. | 위 표의 위치 |
+| `--workspace` | 플러그인 프로젝트가 있는 Eclipse workspace | 저장소 최상위 폴더 |
+| `--buildfile` | Ant 빌드 파일 | `tools/build-site/build-site.xml` |
+
+옵션이 아닌 인자는 Ant에 그대로 전달한다.
+
+| Ant 인자 | 설명 |
+|---|---|
+| `clean` | `update` 폴더에 있는 이전 결과물을 지운다. |
+| `build` | 빌드한다. 타깃을 지정하지 않으면 `clean build`를 실행한다. |
+| `-Dsite.dir=<폴더>` | `update` 폴더 대신 사용할 폴더. `site.xml`이 들어 있어야 하며, 결과물도 이 폴더에 만들어진다. |
+| `-Dbuild.qualifier=<값>` | 빌드 시각 대신 사용할 qualifier |
+
+예를 들어 Eclipse RCP의 위치를 직접 지정하고, `update` 폴더가 아닌 다른 폴더에 빌드하려면 다음과 같이 실행한다.
+
+```bash
+java tools/build-site.java --eclipse '../*.app' -Dsite.dir=/tmp/site-test
+```
+
+※ 옵션에 지정한 상대 경로는 현재 폴더를 기준으로 한다. 옵션을 지정하지 않으면 실행한 폴더와 관계없이 같은 경로를 사용한다.  
+※ 경로에 `*`가 있으면 작은따옴표로 감싼다. `*`는 하나의 항목과 일치해야 한다.  
+※ `-Dsite.dir`은 절대 경로로 지정한다. 상대 경로는 `tools/build-site` 폴더를 기준으로 한다.  
+※ 빌드하기 전에 workspace를 새로 고치고 빌드해서 각 프로젝트의 `bin` 폴더를 최신 상태로 만든다. 다른 피쳐에 속한 플러그인의 클래스는 `bin` 폴더에서 읽기 때문이다.  
+※ 결과물에는 저장된 소스 코드를 새로 컴파일한 클래스가 들어간다. Eclipse에서 저장하지 않은 변경은 포함되지 않는다.  
+※ macOS에서 Eclipse 2025-12와 Eclipse 2025-03으로 검증하였다. Windows와 Linux에서는 아직 검증하지 않았다.  
+
 ## 참조
 1. [개발환경 가이드](https://www.egovframe.go.kr/docs/5.0/egovframe-development/)
 2. [개발환경 다운로드](https://www.egovframe.go.kr/home/sub.do?menuNo=107)
