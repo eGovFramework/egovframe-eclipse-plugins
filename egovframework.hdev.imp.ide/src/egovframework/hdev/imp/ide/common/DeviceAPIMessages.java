@@ -80,6 +80,8 @@ public class DeviceAPIMessages extends NLS {
 
 	public static String ERROR_CANNOT_CONNECT_DB;
 
+	public static String ERROR_CANNOT_CREATE_TABLE;
+
 	public static String SUCCESS_CONNECT_DB;
 
 	public static String CREATE_TABLE_TABLEVIEWER_COLUMN_RESULT_ALREADY_EXIST;

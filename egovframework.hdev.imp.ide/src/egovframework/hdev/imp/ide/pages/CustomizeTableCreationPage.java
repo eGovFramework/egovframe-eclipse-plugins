@@ -1,5 +1,6 @@
 package egovframework.hdev.imp.ide.pages;
 
+import java.io.FileNotFoundException;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -526,8 +527,13 @@ public class CustomizeTableCreationPage extends WizardPage {
 
 				ArrayList<DeviceAPITable> updateList = new ArrayList<CustomizeTableCreationPage.DeviceAPITable>();
 
-				String fileContent = DatabaseUtil.getScriptFileinZip(fileName, dbType).get("create");
-				String fileContentDml = DatabaseUtil.getScriptFileinZip(fileName, dbType).get("insert");
+				HashMap<String, String> scripts = DatabaseUtil.getScriptFileinZip(fileName, dbType);
+				String fileContent = scripts.get("create");
+				String fileContentDml = scripts.get("insert");
+				if (fileContent == null || fileContentDml == null) {
+					throw new FileNotFoundException("Table script for '" + dbType + "' was not found in " + fileName);
+				}
+
 				HashMap<String, HashMap> mapDDL = DatabaseUtil.getSqlStatementFromDDL(fileContent);
 				HashMap<String, String> mapDML = DatabaseUtil.setSqlStatementFromDML(fileContentDml);
 				HashMap<String, String> createMap = mapDDL.get("TABLE");
@@ -569,10 +575,12 @@ public class CustomizeTableCreationPage extends WizardPage {
 				}
 
 				tableList.setInput(updateList);
+				setErrorMessage(null);
 
 			} catch (Exception e) {
 
 				DeviceAPIIdeLog.logError(e);
+				setErrorMessage(DeviceAPIMessages.ERROR_CANNOT_CREATE_TABLE);
 			}
 		}
 	};
