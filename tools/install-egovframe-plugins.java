@@ -55,9 +55,11 @@ import java.util.zip.ZipFile;
  *      or .zip (macOS, Windows) and removes the copy, so that vNN holds the archive only.
  *
  * The features are the ones listed in update/site.xml. Each is installed in the newest version
- * that the repository has. Requires JDK 11 or later, and the tar and zip commands. Run it from
- * the repository root or from the tools directory. install-egovframe-plugins/README.md has the
- * commands for this branch.
+ * that the repository has. Unless --repository names one, the repository is the zip file with
+ * the highest vNN in <base>/05-egovframe-plugins/eclipse-<release>/<version>, where <release>
+ * is the release of the Eclipse to pack, such as 2024-09. Requires JDK 11 or later, and the
+ * tar and zip commands. Run it from the repository root or from the tools directory.
+ * install-egovframe-plugins/README.md has the commands for this branch.
  *
  * Keep this file ASCII-only: before JDK 18, "java File.java" reads the source
  * in the platform encoding, which is not UTF-8 on Korean Windows.
@@ -67,8 +69,6 @@ public class InstallEgovframePlugins {
     // ---- Defaults. They are relative to the directory of this file (tools/). ----
     // A "*" stands for a directory or file name and must match exactly one entry.
 
-    /** The p2 repository to install from: the update site that build-site.java builds. */
-    private static final String DEFAULT_REPOSITORY = "../update";
     /** The site map that lists the features to install. */
     private static final String SITE_XML = "../update/site.xml";
     /** The manifest whose Bundle-Version is the version of the plug-in sources. */
@@ -82,10 +82,17 @@ public class InstallEgovframePlugins {
     // {major}, {minor} and {version} come from the Bundle-Version of the plug-in sources,
     // {platform} is the platform directory: macOS-AArch64, Linux-64bit or Windows-64bit.
 
-    /** The directory that holds SOURCE_DIRECTORY and PACKAGE_DIRECTORY. */
+    /** The directory that holds SOURCE_DIRECTORY, REPOSITORY_DIRECTORY and PACKAGE_DIRECTORY. */
     private static final String DEFAULT_BASE = "/Users/EGOV-DEV/v{major}.{minor}";
     /** The Eclipse installations to copy, under the base directory. This script only reads it. */
     private static final String SOURCE_DIRECTORY = "01-eclipse";
+    /**
+     * The update sites to install from, under the base directory, as zip files:
+     * eclipse-<release>/<version>/<name>-vNN.zip. {release} is the release of the Eclipse to pack.
+     * The file with the highest NN is the default of --repository. This script only reads it.
+     */
+    private static final String REPOSITORY_DIRECTORY = "05-egovframe-plugins";
+    private static final String REPOSITORY_VERSIONS = "eclipse-{release}/{version}";
     /** The packages, under the base directory: <platform directory>/<version>/vNN/<archive>. */
     private static final String PACKAGE_DIRECTORY = "06-egovframe-eclipse";
     /** The name of the product: of its directory or .app in the source, and of the archive. */
@@ -130,13 +137,16 @@ public class InstallEgovframePlugins {
             "  <platform>         macos, linux or windows: the platform of the package to build,",
             "                     which need not be the system this runs on",
             "  --repository PATH  p2 repository to install from: a directory, a zip file or a URL",
-            "                     (default: " + DEFAULT_REPOSITORY + ")",
+            "                     (default: the zip file with the highest vNN in <base>/",
+            "                     " + REPOSITORY_DIRECTORY + "/" + REPOSITORY_VERSIONS + ", where {release}",
+            "                     is the release of the Eclipse to pack, such as 2024-09)",
             "  --eclipse PATH     launcher of the Eclipse that runs the installation, or its .app",
             "                     directory on macOS; it must run on this system",
             "                     (default: " + DEFAULT_ECLIPSE_MACOS + " on macOS,",
             "                     " + DEFAULT_ECLIPSE_WINDOWS + " on Windows,",
             "                     " + DEFAULT_ECLIPSE_LINUX + " on Linux)",
-            "  --base DIR         directory that holds " + SOURCE_DIRECTORY + " and " + PACKAGE_DIRECTORY,
+            "  --base DIR         directory that holds " + SOURCE_DIRECTORY + ", " + REPOSITORY_DIRECTORY,
+            "                     and " + PACKAGE_DIRECTORY,
             "                     (default: " + DEFAULT_BASE + ")",
             "  --profile ID       p2 profile of the Eclipse",
             "                     (default: eclipse.p2.profile in its configuration/config.ini)",
@@ -148,7 +158,7 @@ public class InstallEgovframePlugins {
             "that running an Eclipse leaves behind, and packs the copy into an archive there.",
             "<base>/" + SOURCE_DIRECTORY + " is only read. The version is the Bundle-Version in",
             VERSION_MANIFEST + ".",
-            "The defaults of --repository and --eclipse are relative to the directory of",
+            "The default of --eclipse is relative to the directory of",
             "install-egovframe-plugins.java. A relative path given on the command line is relative to",
             "the current directory. A * in a path must match one entry. Examples:",
             "  java tools/install-egovframe-plugins.java macos",
@@ -303,9 +313,17 @@ public class InstallEgovframePlugins {
         // ---- The features and the repository ----
         Path siteXml = toolsDir.resolve(SITE_XML).normalize();
         TreeSet<String> features = featureUnits(siteXml);
-        String repositoryUri = repositoryUri(repository == null
-                ? toolsDir.resolve(DEFAULT_REPOSITORY).normalize().toString() : repository,
-                currentDir, repository == null);
+        String repositoryUri;
+        Path defaultRepository = null;
+        if (repository == null) {
+            // The update site that was built for the release of the Eclipse to pack.
+            String release = eclipseRelease(sourceEclipse);
+            defaultRepository = newestRepository(basePath.resolve(REPOSITORY_DIRECTORY).resolve(
+                    REPOSITORY_VERSIONS.replace("{release}", release).replace("{version}", version)));
+            repositoryUri = repositoryUri(defaultRepository.toString(), currentDir);
+        } else {
+            repositoryUri = repositoryUri(repository, currentDir);
+        }
 
         System.out.println("Platform    : " + platform + " (" + platformDirectory + ")");
         System.out.println("Version     : " + version + " (" + manifest + ")");
@@ -318,6 +336,11 @@ public class InstallEgovframePlugins {
         }
         System.out.println("Profile     : " + profile);
         System.out.println("Repository  : " + repositoryUri);
+        if (defaultRepository != null) {
+            // The URI escapes the letters that are not ASCII, so the file is named again.
+            System.out.println("              " + defaultRepository.getFileName() + ", the highest vNN in "
+                    + defaultRepository.getParent());
+        }
         System.out.println("Features    : " + features.size() + " (" + siteXml + ")");
 
         if (dryRun) {
@@ -747,8 +770,71 @@ public class InstallEgovframePlugins {
         return units;
     }
 
+    /**
+     * The release name of an Eclipse, such as 2024-09, from the version of its platform (4.33).
+     * There is a release every three months: 4.9 is 2018-09.
+     */
+    private static String eclipseRelease(Path eclipseHome) throws IOException {
+        String platform = null;
+        Path product = eclipseHome.resolve(".eclipseproduct");
+        if (Files.isRegularFile(product)) {
+            Properties properties = new Properties();
+            try (InputStream in = Files.newInputStream(product)) {
+                properties.load(in);
+            }
+            platform = properties.getProperty("version");
+        }
+        Matcher matcher = Pattern.compile("4\\.(\\d+)(\\..*)?").matcher(platform == null ? "" : platform.trim());
+        if (!matcher.matches() || Integer.parseInt(matcher.group(1)) < 9) {
+            fail("Cannot tell the release of the Eclipse to pack (version " + platform + " in " + product
+                    + ")." + System.lineSeparator() + "Name a repository with --repository.");
+        }
+        // Months since 2018-01, where 4.9 is month 8 (September).
+        int months = 8 + 3 * (Integer.parseInt(matcher.group(1)) - 9);
+        return String.format(Locale.ROOT, "%d-%02d", 2018 + months / 12, months % 12 + 1);
+    }
+
+    /**
+     * The zip file with the highest vNN in a directory of update sites: the number that follows
+     * "-v" in its name ("site-v02.zip", "site-v02-note.zip").
+     */
+    private static Path newestRepository(Path dir) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            fail("No directory of update sites: " + dir + System.lineSeparator()
+                    + "Name a repository with --repository.");
+        }
+        Pattern name = Pattern.compile(".+-v(\\d+)(\\D.*)?\\.zip");
+        int highest = -1;
+        TreeSet<Path> newest = new TreeSet<>();
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir)) {
+            for (Path entry : entries) {
+                Matcher matcher = name.matcher(entry.getFileName().toString());
+                if (!Files.isRegularFile(entry) || !matcher.matches()) {
+                    continue;
+                }
+                int number = Integer.parseInt(matcher.group(1));
+                if (number > highest) {
+                    highest = number;
+                    newest.clear();
+                }
+                if (number == highest) {
+                    newest.add(entry);
+                }
+            }
+        }
+        if (newest.isEmpty()) {
+            fail("No update site (a zip file whose name has -vNN) in " + dir + System.lineSeparator()
+                    + "Name a repository with --repository.");
+        }
+        if (newest.size() > 1) {
+            fail("More than one update site has the highest number in " + dir + ": " + newest
+                    + System.lineSeparator() + "Name one with --repository.");
+        }
+        return newest.first();
+    }
+
     /** The URI of a p2 repository that is given as a directory, a zip file or a URI. */
-    private static String repositoryUri(String text, Path currentDir, boolean isDefault) {
+    private static String repositoryUri(String text, Path currentDir) {
         // A scheme has two letters or more: "C:\site" is a path.
         if (text.matches("[A-Za-z][A-Za-z0-9+.-]+:.*")) {
             return text;
@@ -767,8 +853,7 @@ public class InstallEgovframePlugins {
         }
         if (!found) {
             fail("No p2 repository (no content.jar) in " + path + System.lineSeparator()
-                    + (isDefault ? "Build it with java tools/build-site.java, or name" : "Name")
-                    + " a repository with --repository.");
+                    + "Name a repository with --repository.");
         }
         return path.toUri().toString();
     }
