@@ -200,6 +200,8 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 
 `update/site.xml` 편집기의 **Build All**과 같은 작업을 명령줄에서 실행한다. `tools/build-site.java`가 운영체제에 맞는 Eclipse RCP를 찾아서 `tools/build-site/build-site.xml`을 실행한다. JDK 11 이상이 필요하며, 저장소 최상위 폴더에서 실행한다.
 
+이 브랜치에서 사용하는 경로와 명령 예시는 [tools/build-site/README.md](tools/build-site/README.md)에 정리되어 있다.
+
 ### 준비
 
 - 플러그인 프로젝트 import와 Target 설정을 마친 Eclipse RCP의 workspace가 있어야 한다. 저장소 폴더가 workspace가 아니라면 `--workspace` 옵션으로 workspace 폴더를 지정한다.
