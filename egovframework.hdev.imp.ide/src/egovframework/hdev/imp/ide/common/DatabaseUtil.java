@@ -23,8 +23,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.tools.zip.ZipEntry;
@@ -53,6 +57,15 @@ import egovframework.hdev.imp.ide.pages.CustomizeTableCreationPage;
  * 
  */
 public class DatabaseUtil {
+
+	/** 줄 전체가 주석인 행 */
+	private static final Pattern LINE_COMMENT_PATTERN = Pattern.compile("(?m)^[ \\t]*--.*$");
+
+	private static final Pattern CREATE_TABLE_PATTERN = Pattern.compile("^CREATE\\s+TABLE\\s+([^\\s(]+)", Pattern.CASE_INSENSITIVE);
+
+	private static final Pattern CREATE_INDEX_PATTERN = Pattern.compile("^CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+([^\\s(]+)", Pattern.CASE_INSENSITIVE);
+
+	private static final Pattern INSERT_PATTERN = Pattern.compile("^INSERT\\s+INTO\\s+([^\\s(]+)", Pattern.CASE_INSENSITIVE);
 
 	@SuppressWarnings("unused")
 	private Connection conn = null;
@@ -90,7 +103,7 @@ public class DatabaseUtil {
 				String name = entry.getName();
 				if (!entry.isDirectory()) {
 					
-					if (name.indexOf("_create_") > -1 && name.endsWith(".sql")
+					if (name.indexOf("_ddl_") > -1 && name.endsWith(".sql")
 							&& name.indexOf(dbType) > -1) {
 
 						inputStream = zipFile
@@ -98,7 +111,7 @@ public class DatabaseUtil {
 						String createInputStream =  IOUtils.toString(inputStream, "UTF-8"); 
 						hashMap.put("create", createInputStream);
 
-					} else if (name.indexOf("_insert_") > -1 && name.endsWith(".sql")
+					} else if (name.indexOf("_data_") > -1 && name.endsWith(".sql")
 							&& name.indexOf(dbType) > -1) { 
 
 						inputStream = zipFile
@@ -145,29 +158,19 @@ public class DatabaseUtil {
 	@SuppressWarnings("rawtypes")
 	public static HashMap<String, HashMap> getSqlStatementFromDDL(String fileContent) {
 		
-		String tableName = "";
-		String indexName = "";
-		String ddlSQL = "";
-		
 		HashMap<String, HashMap> map = new HashMap<String, HashMap>();
 		HashMap<String, String> tableMap = new HashMap<String, String>();
 		HashMap<String, String> indexMap = new HashMap<String, String>();
 		
-		String[] list = fileContent.split(";");
-		for (int i = 0; i < list.length; i++) {
+		for (String statement : splitStatements(fileContent)) {
 			
-			if(list[i].toUpperCase().indexOf("CREATE ") > -1 && list[i].toUpperCase().indexOf("TABLE ") > -1 ) {
-				
-				tableName = list[i].substring(list[i].toUpperCase().indexOf("TABLE") + 5, list[i].indexOf("(")).trim();
-				ddlSQL = list[i];
-				
-				tableMap.put(tableName.toUpperCase(), ddlSQL);
-			} else if(list[i].toUpperCase().indexOf("INDEX") > -1) {
-				
-				indexName = list[i].substring(list[i].toUpperCase().indexOf("INDEX") + 5, list[i].indexOf("(")).trim();
-				ddlSQL = list[i];
-				
-				indexMap.put(indexName.toUpperCase(), ddlSQL);
+			Matcher tableMatcher = CREATE_TABLE_PATTERN.matcher(statement);
+			Matcher indexMatcher = CREATE_INDEX_PATTERN.matcher(statement);
+			
+			if (tableMatcher.find()) {
+				tableMap.put(tableMatcher.group(1).toUpperCase(), statement);
+			} else if (indexMatcher.find()) {
+				indexMap.put(indexMatcher.group(1).toUpperCase(), statement);
 			}
 		}
 		
@@ -188,37 +191,34 @@ public class DatabaseUtil {
 		
 		HashMap<String, String> map = new HashMap<String, String>();
 		
-		if(fileContent != "") {
-			String [] oldList = fileContent.split(";");
+		for (String statement : splitStatements(fileContent)) {
 			
-			String [] list = new String [oldList.length];
-			for(int i = 0; i < oldList.length; i++) {
-				
-				list[i] = oldList[i].trim();
-			}
-		
-			for(int i = 0; i < list.length; i++) {
-				
-				if(list[i].trim().length() > 0) {
-					String insTableName = null;
-					
-					if(list[i].toUpperCase().indexOf("INSERT") > -1){
-					
-						if(list[i].toUpperCase().indexOf("VALUES") > list[i].indexOf("(")) {
-							insTableName = list[i].substring(list[i].toUpperCase().indexOf("INTO") + 4, list[i].indexOf("(")).trim();
-						} else {
-							insTableName = list[i].substring(list[i].toUpperCase().indexOf("INTO") + 4, list[i].toUpperCase().indexOf("VALUES")).trim();
-						}
-						
-						map.put(insTableName, list[i]);
-					
-					}
-					
-				}
+			Matcher insertMatcher = INSERT_PATTERN.matcher(statement);
+			
+			if (insertMatcher.find()) {
+				map.put(insertMatcher.group(1).toUpperCase(), statement);
 			}
 		}
 		
 		return map;
+	}
+	
+	/**
+	 * 스크립트에서 한 줄 주석(--)을 제거한 후, 구문 단위로 분리
+	 * @param fileContent
+	 * @return 앞뒤 공백을 제거한 구문 목록
+	 */
+	private static List<String> splitStatements(String fileContent) {
+		
+		List<String> statements = new ArrayList<String>();
+		
+		for (String statement : LINE_COMMENT_PATTERN.matcher(fileContent).replaceAll("").split(";")) {
+			if (statement.trim().length() > 0) {
+				statements.add(statement.trim());
+			}
+		}
+		
+		return statements;
 	}
 	
 	public static boolean isExistTable(String tableName) throws Exception {
