@@ -217,10 +217,31 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 |---|---|
 | 이전 결과물을 지우고 빌드 | `java tools/build-site.java` |
 | 이전 결과물을 남겨 두고 빌드 | `java tools/build-site.java build` |
+| 결과물을 zip 파일로 묶지 않고 `update` 폴더에 그대로 둠 | `java tools/build-site.java --no-archive` |
 | 실행할 명령만 출력 | `java tools/build-site.java --dry-run` |
 | 도움말 출력 | `java tools/build-site.java --help` |
 
-빌드가 끝나면 `update` 폴더에 `features/`, `plugins/`, `content.jar`, `artifacts.jar`가 만들어지고, `update/site.xml`에 있는 피쳐 버전의 qualifier가 빌드 시각(`yyyyMMddHHmm`)으로 바뀐다.
+빌드가 성공하면 결과물을 다음 순서로 처리한다.
+
+1. `update` 폴더에 만들어진 `artifacts.jar`, `content.jar`, `features/`, `plugins/`, `site.xml`을 zip 파일 하나로 묶어서 로컬 p2 저장소 폴더에 넣는다. zip 파일에 들어가는 `site.xml`에는 피쳐 버전의 qualifier가 빌드 시각(`yyyyMMddHHmm`)으로 적혀 있다.
+2. `update` 폴더에서 `artifacts.jar`, `content.jar`, `features/`, `plugins/`를 삭제한다.
+3. `update/site.xml`을 빌드하기 전의 내용으로 되돌린다. 피쳐 버전은 `5.1.0.qualifier`가 된다.
+
+### 결과물을 넣는 곳
+
+| 항목 | 값 |
+|---|---|
+| 폴더 | `/Users/EGOV-DEV/v5.1/05-egovframe-plugins/eclipse-<릴리스>/5.1.0` |
+| 파일 | `egovframe-plugins-vNN.zip` |
+
+- `<릴리스>`는 빌드에 사용한 Eclipse RCP의 `.eclipseproduct`에 있는 버전으로 정한다. 4.40은 `2026-06`이다.
+- 버전(`5.1.0`)은 `site.xml`에 있는 피쳐 버전에서 읽는다.
+- `NN`은 그 폴더에 있는 파일과 폴더의 이름에서 `-vNN` 번호가 가장 높은 것에 1을 더한 값이다. `egovframe-plugins-v02-설명.zip`처럼 번호 뒤에 글자가 붙은 이름도 번호로 센다. 하나도 없으면 `v01`이다.
+- 폴더가 없으면 빌드를 시작하기 전에 멈춘다. 폴더를 만들거나, `--archive-dir`로 다른 폴더를 지정하거나, `--no-archive`를 지정한다.
+- zip 파일의 최상위에 `artifacts.jar`, `content.jar`, `features/`, `plugins/`, `site.xml`이 들어간다. macOS가 덧붙이는 파일(`.DS_Store`, `._*`, `__MACOSX`)은 넣지 않는다.
+- zip 파일은 다 쓴 다음에 다시 읽어서 확인하고, 그 뒤에 `update` 폴더를 정리한다. 빌드가 실패하거나 zip 파일을 만들지 못하면 `update` 폴더를 정리하지 않는다.
+- `build` 타깃을 실행하지 않을 때(예: `clean`만 지정)에는 zip 파일을 만들지 않는다.
+- 이 zip 파일은 `tools/install-egovframe-plugins.java`가 개발환경 패키지에 설치하는 업데이트 사이트이다.
 
 ### 옵션
 
@@ -230,6 +251,8 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 | `--eclipse` | Eclipse RCP 실행 파일. macOS에서는 `.app` 폴더를 지정해도 된다. | 위 표의 위치 |
 | `--workspace` | 플러그인 프로젝트가 있는 Eclipse workspace | 저장소 최상위 폴더 |
 | `--buildfile` | Ant 빌드 파일 | `tools/build-site/build-site.xml` |
+| `--archive-dir` | zip 파일을 넣을 폴더. 이미 있는 폴더여야 한다. | 위 "결과물을 넣는 곳"의 폴더 |
+| `--no-archive` | zip 파일을 만들지 않는다. 결과물과 빌드 시각이 적힌 `site.xml`을 `update` 폴더에 그대로 둔다. | |
 
 옵션이 아닌 인자는 Ant에 그대로 전달한다.
 
@@ -237,13 +260,13 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 |---|---|
 | `clean` | `update` 폴더에 있는 이전 결과물을 지운다. |
 | `build` | 빌드한다. 타깃을 지정하지 않으면 `clean build`를 실행한다. |
-| `-Dsite.dir=<폴더>` | `update` 폴더 대신 사용할 폴더. `site.xml`이 들어 있어야 하며, 결과물도 이 폴더에 만들어진다. |
+| `-Dsite.dir=<폴더>` | `update` 폴더 대신 사용할 폴더. `site.xml`이 들어 있어야 하며, 결과물도 이 폴더에 만들어진다. zip 파일로 묶고 정리하는 대상도 이 폴더가 된다. |
 | `-Dbuild.qualifier=<값>` | 빌드 시각 대신 사용할 qualifier |
 
-예를 들어 Eclipse RCP의 위치를 직접 지정하고, `update` 폴더가 아닌 다른 폴더에 빌드하려면 다음과 같이 실행한다.
+예를 들어 Eclipse RCP의 위치를 직접 지정하고, `update` 폴더가 아닌 다른 폴더에 시험 삼아 빌드하려면 다음과 같이 실행한다. `--no-archive`를 지정했으므로 로컬 p2 저장소 폴더에는 zip 파일을 넣지 않는다.
 
 ```bash
-java tools/build-site.java --eclipse '../*.app' -Dsite.dir=/tmp/site-test
+java tools/build-site.java --eclipse '../*.app' --no-archive -Dsite.dir=/tmp/site-test
 ```
 
 ※ 옵션에 지정한 상대 경로는 현재 폴더를 기준으로 한다. 옵션을 지정하지 않으면 실행한 폴더와 관계없이 같은 경로를 사용한다.  

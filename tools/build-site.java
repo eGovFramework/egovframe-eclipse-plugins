@@ -1,14 +1,28 @@
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.CodeSource;
 import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Builds the p2 update site from the command line: the equivalent of "Build All" in the
@@ -23,6 +37,20 @@ import java.util.TreeSet;
  *   java tools/build-site.java
  *
  * Close the Eclipse IDE that has the same workspace open first.
+ *
+ * After a build that succeeded it archives the site: it packs artifacts.jar, content.jar,
+ * features/, plugins/ and site.xml of the site directory (update/) into
+ *
+ *   /Users/EGOV-DEV/v<major>.<minor>/05-egovframe-plugins/eclipse-<release>/<version>/
+ *       egovframe-plugins-vNN.zip
+ *
+ * where <release> is the release of the Eclipse that built the site (2024-09, for example),
+ * <version> is the major.minor.micro of the features in site.xml, and NN is one more than
+ * the highest number in that directory. Then it removes artifacts.jar, content.jar,
+ * features/ and plugins/ from the site directory and puts site.xml back as it was before
+ * the build, with every feature version ending in ".qualifier". The directory for the zip
+ * file must exist. --archive-dir names another one, and --no-archive leaves the site in
+ * the site directory, as "Build All" does.
  *
  * Keep this file ASCII-only: before JDK 18, "java File.java" reads the source
  * in the platform encoding, which is not UTF-8 on Korean Windows.
@@ -43,6 +71,22 @@ public class BuildSite {
     /** The Ant targets to run when none is named on the command line. */
     private static final String[] DEFAULT_TARGETS = {"clean", "build"};
 
+    // ---- The archive of the site. These are not relative to this file. ----
+
+    /** The Ant target that completes the site. The site is archived only when it runs. */
+    private static final String BUILD_TARGET = "build";
+    /** The directory that receives the zip file. The parts in braces are filled in. */
+    private static final String DEFAULT_ARCHIVE_DIR =
+            "/Users/EGOV-DEV/v{major}.{minor}/05-egovframe-plugins/eclipse-{release}/{version}";
+    /** The zip file is ARCHIVE_PREFIX + NN + ARCHIVE_SUFFIX. */
+    private static final String ARCHIVE_PREFIX = "egovframe-plugins-v";
+    private static final String ARCHIVE_SUFFIX = ".zip";
+    /** What the build writes into the site directory, next to site.xml. */
+    private static final String[] SITE_OUTPUT = {"artifacts.jar", "content.jar", "features", "plugins"};
+    private static final String SITE_XML = "site.xml";
+    /** The version qualifier that site.xml has when it is not built. */
+    private static final String QUALIFIER = "qualifier";
+
     private static final String USAGE = String.join(System.lineSeparator(),
             "Usage: java tools/build-site.java [options] [Ant arguments]",
             "  --os NAME          macos, windows or linux (default: the system this runs on)",
@@ -53,13 +97,22 @@ public class BuildSite {
             "  --workspace DIR    Eclipse workspace that holds the plugin projects",
             "                     (default: " + DEFAULT_WORKSPACE + ")",
             "  --buildfile FILE   Ant build file (default: " + DEFAULT_BUILDFILE + ")",
+            "  --archive-dir DIR  existing directory that receives the zip file of the site",
+            "                     (default: " + DEFAULT_ARCHIVE_DIR + ",",
+            "                     from the Eclipse that builds and the versions in site.xml)",
+            "  --no-archive       leave the site in the site directory, as Build All does",
             "  --dry-run          print the command without running it",
             "  -h, -H, --help     show this help",
             "The defaults are relative to the directory of build-site.java. A relative path given",
             "as an option is relative to the current directory. A * in a path must match one entry.",
             "Ant arguments are targets and -Dname=value properties, for example:",
             "  java tools/build-site.java build -Dsite.dir=/tmp/site",
-            "When no target is named, the targets are: " + String.join(" ", DEFAULT_TARGETS));
+            "When no target is named, the targets are: " + String.join(" ", DEFAULT_TARGETS),
+            "After the " + BUILD_TARGET + " target the site is packed into " + ARCHIVE_PREFIX + "NN"
+                    + ARCHIVE_SUFFIX + " in the archive",
+            "directory (NN: one more than the highest there). Then artifacts.jar, content.jar,",
+            "features and plugins are removed from the site directory, and site.xml is put back",
+            "as it was, with every feature version ending in ." + QUALIFIER + ".");
     
     // Example command, run from the repository root:
     // - command without options: `java tools/build-site.java`
@@ -75,12 +128,17 @@ public class BuildSite {
     //       -buildfile /Users/EGOV-DEV/v5.1/03-rcp/eclipse-rcp-2026-06/egovframe-eclipse-plugins/tools/build-site/build-site.xml \
     //       clean build
     //   ```
+    // After the build the site is packed into the following file, where NN is one more than the
+    // highest number in that directory, and the update directory is left as it was before the build.
+    //   /Users/EGOV-DEV/v5.1/05-egovframe-plugins/eclipse-2026-06/5.1.0/egovframe-plugins-vNN.zip
 
     public static void main(String[] args) throws IOException, InterruptedException {
         String os = null;
         String eclipse = null;
         String workspace = null;
         String buildfile = null;
+        String archiveDir = null;
+        boolean archive = true;
         boolean dryRun = false;
         List<String> antArgs = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
@@ -97,6 +155,10 @@ public class BuildSite {
                 workspace = args[++i];
             } else if (args[i].equals("--buildfile") && i + 1 < args.length) {
                 buildfile = args[++i];
+            } else if (args[i].equals("--archive-dir") && i + 1 < args.length) {
+                archiveDir = args[++i];
+            } else if (args[i].equals("--no-archive")) {
+                archive = false;
             } else if (args[i].startsWith("--")) {
                 fail(USAGE);
             } else {
@@ -145,6 +207,29 @@ public class BuildSite {
             }
         }
 
+        // The site is archived only when the build completes it.
+        archive &= antArgs.contains(BUILD_TARGET);
+        Path siteDir = null;
+        Path archivePath = null;
+        byte[] siteXmlBefore = null;
+        if (archive) {
+            siteDir = siteDir(antArgs, buildfilePath);
+            Path siteXml = siteDir.resolve(SITE_XML);
+            if (!Files.isRegularFile(siteXml)) {
+                fail("site.xml not found: " + siteXml);
+            }
+            siteXmlBefore = Files.readAllBytes(siteXml);
+            Path archiveDirPath = archiveDir == null
+                    ? defaultArchiveDir(eclipsePath, siteXml, siteXmlBefore)
+                    : resolve(currentDir, archiveDir, "Archive directory");
+            if (!Files.isDirectory(archiveDirPath)) {
+                fail("No directory for the zip file of the site: " + archiveDirPath
+                        + System.lineSeparator() + "Create it, name another one with --archive-dir,"
+                        + " or leave the site in " + siteDir + " with --no-archive.");
+            }
+            archivePath = nextArchive(archiveDirPath);
+        }
+
         List<String> command = new ArrayList<>();
         command.add(eclipsePath.toString());
         command.add("-nosplash");
@@ -160,6 +245,13 @@ public class BuildSite {
 
         System.out.println("OS       : " + os);
         System.out.println("Command  : " + display(command));
+        if (archive) {
+            System.out.println("Archive  : " + archivePath);
+            System.out.println("           then " + String.join(", ", SITE_OUTPUT) + " are removed from "
+                    + siteDir + " and " + SITE_XML + " is put back");
+        } else if (antArgs.contains(BUILD_TARGET)) {
+            System.out.println("Archive  : none (--no-archive)");
+        }
         if (dryRun) {
             return;
         }
@@ -167,8 +259,269 @@ public class BuildSite {
         int exitCode = new ProcessBuilder(command).inheritIO().start().waitFor();
         if (exitCode != 0) {
             System.err.println("The build failed (exit code " + exitCode + ").");
+            System.exit(exitCode);
         }
-        System.exit(exitCode);
+        if (archive) {
+            archiveSite(siteDir, archivePath.getParent(), siteXmlBefore);
+        }
+        System.exit(0);
+    }
+
+    // ---- The archive of the site ----
+
+    /** The site directory, worked out the way build-site.xml does. */
+    private static Path siteDir(List<String> antArgs, Path buildfile) {
+        String value = null;
+        for (String arg : antArgs) {
+            if (arg.startsWith("-Dsite.dir=")) {
+                value = arg.substring("-Dsite.dir=".length());
+            }
+        }
+        // Ant resolves a relative location against the directory of the build file.
+        Path buildfileDir = buildfile.getParent();
+        return (value == null ? buildfileDir.resolve("../../update") : buildfileDir.resolve(value))
+                .toAbsolutePath().normalize();
+    }
+
+    /** DEFAULT_ARCHIVE_DIR for the Eclipse that builds and for the versions in site.xml. */
+    private static Path defaultArchiveDir(Path eclipse, Path siteXml, byte[] content) throws IOException {
+        String hint = System.lineSeparator() + "Name the directory for the zip file with --archive-dir,"
+                + " or leave the site where it is built with --no-archive.";
+        TreeSet<String> versions = new TreeSet<>();
+        Matcher feature = Pattern.compile("<feature\\b[^>]*?\\bversion=\"(\\d+)\\.(\\d+)\\.(\\d+)[.\"]",
+                Pattern.DOTALL).matcher(new String(content, StandardCharsets.ISO_8859_1));
+        String majorMinor = null;
+        while (feature.find()) {
+            majorMinor = feature.group(1) + "." + feature.group(2);
+            versions.add(majorMinor + "." + feature.group(3));
+        }
+        if (versions.size() != 1) {
+            fail("Cannot tell the version of the site: the features in " + siteXml + " have "
+                    + (versions.isEmpty() ? "no version" : "more than one version " + versions) + "." + hint);
+        }
+
+        // The launcher is <home>/eclipse, or <home>/../MacOS/eclipse in a macOS application.
+        String platform = null;
+        Path launcherDir = eclipse.getParent();
+        for (Path home : new Path[] {launcherDir, launcherDir.resolveSibling("Eclipse")}) {
+            Path product = home.resolve(".eclipseproduct");
+            if (platform == null && Files.isRegularFile(product)) {
+                Properties properties = new Properties();
+                try (InputStream in = Files.newInputStream(product)) {
+                    properties.load(in);
+                }
+                platform = properties.getProperty("version");
+            }
+        }
+        Matcher release = Pattern.compile("4\\.(\\d+)(\\..*)?").matcher(platform == null ? "" : platform.trim());
+        if (!release.matches() || Integer.parseInt(release.group(1)) < 9) {
+            fail("Cannot tell the release of the Eclipse that builds (version " + platform
+                    + " in the .eclipseproduct file of " + eclipse + ")." + hint);
+        }
+        // Months since 2018-01, where 4.9 is month 8 (September).
+        int months = 8 + 3 * (Integer.parseInt(release.group(1)) - 9);
+        String releaseName = String.format(Locale.ROOT, "%d-%02d", 2018 + months / 12, months % 12 + 1);
+
+        String[] numbers = majorMinor.split("\\.");
+        return Paths.get(DEFAULT_ARCHIVE_DIR.replace("{major}", numbers[0]).replace("{minor}", numbers[1])
+                .replace("{release}", releaseName).replace("{version}", versions.first()))
+                .toAbsolutePath().normalize();
+    }
+
+    /**
+     * The zip file to write: one more than the highest number that a file or a directory
+     * of the archive directory has after "-v", whatever follows the number.
+     */
+    private static Path nextArchive(Path archiveDir) throws IOException {
+        Pattern name = Pattern.compile(".+-v(\\d+)(\\D.*)?");
+        int highest = 0;
+        int width = 2;
+        try (DirectoryStream<Path> entries = Files.newDirectoryStream(archiveDir)) {
+            for (Path entry : entries) {
+                Matcher matcher = name.matcher(entry.getFileName().toString());
+                if (matcher.matches() && matcher.group(1).length() <= 9) {
+                    highest = Math.max(highest, Integer.parseInt(matcher.group(1)));
+                    width = Math.max(width, matcher.group(1).length());
+                }
+            }
+        }
+        return archiveDir.resolve(
+                ARCHIVE_PREFIX + String.format(Locale.ROOT, "%0" + width + "d", highest + 1) + ARCHIVE_SUFFIX);
+    }
+
+    /**
+     * Packs the site into the archive directory, then removes the output of the build from
+     * the site directory and puts site.xml back. Nothing is removed unless the zip file is
+     * complete, and a zip file that is not complete never has its final name.
+     */
+    private static void archiveSite(Path siteDir, Path archiveDir, byte[] siteXmlBefore) {
+        Path zip = null;
+        try {
+            Map<String, Path> entries = siteEntries(siteDir);
+            // Numbered again: another build may have added a zip file in the meantime.
+            zip = nextArchive(archiveDir);
+            Path part = zip.resolveSibling(zip.getFileName() + ".part");
+            try {
+                Map<String, Long> checksums = writeZip(part, entries);
+                verifyZip(part, checksums);
+                Files.move(part, zip);
+            } finally {
+                Files.deleteIfExists(part);
+            }
+            System.out.println("Archived the update site: " + zip + " (" + entries.size() + " entries)");
+        } catch (IOException | RuntimeException e) {
+            fail("The site was built, but it could not be archived: " + e + System.lineSeparator()
+                    + "It is still in " + siteDir + ", and " + SITE_XML + " there names the versions that"
+                    + " were built.");
+        }
+        try {
+            for (String name : SITE_OUTPUT) {
+                deleteTree(siteDir.resolve(name));
+            }
+            Files.write(siteDir.resolve(SITE_XML), unbuilt(siteXmlBefore));
+            System.out.println("Removed " + String.join(", ", SITE_OUTPUT) + " from " + siteDir
+                    + " and put " + SITE_XML + " back (." + QUALIFIER + ")");
+        } catch (IOException | RuntimeException e) {
+            fail("The site was archived in " + zip + ", but " + siteDir + " could not be cleaned: " + e);
+        }
+    }
+
+    /**
+     * The entries of the zip file, by name, in the order they are written: SITE_OUTPUT and
+     * site.xml, a directory with everything in it. Files that macOS adds (.DS_Store and
+     * AppleDouble "._" files) are left out. A directory has a name that ends with "/".
+     */
+    private static Map<String, Path> siteEntries(Path siteDir) throws IOException {
+        Map<String, Path> entries = new LinkedHashMap<>();
+        List<String> names = new ArrayList<>();
+        for (String name : SITE_OUTPUT) {
+            names.add(name);
+        }
+        names.add(SITE_XML);
+        for (String name : names) {
+            Path path = siteDir.resolve(name);
+            if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("the build did not leave " + path);
+            }
+            addEntries(entries, name, path);
+        }
+        return entries;
+    }
+
+    private static void addEntries(Map<String, Path> entries, String name, Path path) throws IOException {
+        String fileName = path.getFileName().toString();
+        if (fileName.equals(".DS_Store") || fileName.startsWith("._") || fileName.equals("__MACOSX")) {
+            return;
+        }
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            entries.put(name + "/", path);
+            TreeSet<Path> children = new TreeSet<>();
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(path)) {
+                for (Path child : stream) {
+                    children.add(child);
+                }
+            }
+            for (Path child : children) {
+                addEntries(entries, name + "/" + child.getFileName(), child);
+            }
+        } else if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+            entries.put(name, path);
+        } else {
+            throw new IOException("neither a file nor a directory: " + path);
+        }
+    }
+
+    /** Writes the zip file and returns the CRC-32 of every file entry, by name. */
+    private static Map<String, Long> writeZip(Path zip, Map<String, Path> entries) throws IOException {
+        Map<String, Long> checksums = new LinkedHashMap<>();
+        byte[] buffer = new byte[1 << 16];
+        try (OutputStream out = Files.newOutputStream(zip);
+                ZipOutputStream zipOut = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
+            for (Map.Entry<String, Path> item : entries.entrySet()) {
+                ZipEntry entry = new ZipEntry(item.getKey());
+                entry.setLastModifiedTime(Files.getLastModifiedTime(item.getValue()));
+                if (entry.isDirectory()) {
+                    entry.setMethod(ZipEntry.STORED);
+                    entry.setSize(0);
+                    entry.setCompressedSize(0);
+                    entry.setCrc(0);
+                    zipOut.putNextEntry(entry);
+                    zipOut.closeEntry();
+                    checksums.put(item.getKey(), null);
+                    continue;
+                }
+                CRC32 crc = new CRC32();
+                zipOut.putNextEntry(entry);
+                try (InputStream in = Files.newInputStream(item.getValue())) {
+                    for (int length = in.read(buffer); length >= 0; length = in.read(buffer)) {
+                        zipOut.write(buffer, 0, length);
+                        crc.update(buffer, 0, length);
+                    }
+                }
+                zipOut.closeEntry();
+                checksums.put(item.getKey(), crc.getValue());
+            }
+        }
+        return checksums;
+    }
+
+    /** Reads the zip file back: the same entries, every file with the content that was read. */
+    private static void verifyZip(Path zip, Map<String, Long> checksums) throws IOException {
+        byte[] buffer = new byte[1 << 16];
+        List<String> names = new ArrayList<>();
+        try (ZipFile file = new ZipFile(zip.toFile(), StandardCharsets.UTF_8)) {
+            for (Enumeration<? extends ZipEntry> all = file.entries(); all.hasMoreElements();) {
+                ZipEntry entry = all.nextElement();
+                names.add(entry.getName());
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                CRC32 crc = new CRC32();
+                try (InputStream in = file.getInputStream(entry)) {
+                    for (int length = in.read(buffer); length >= 0; length = in.read(buffer)) {
+                        crc.update(buffer, 0, length);
+                    }
+                }
+                Long expected = checksums.get(entry.getName());
+                if (expected == null || expected.longValue() != crc.getValue()) {
+                    throw new IOException("the zip file does not hold what was read: " + entry.getName());
+                }
+            }
+        }
+        if (!names.equals(new ArrayList<>(checksums.keySet()))) {
+            throw new IOException("the zip file does not have the entries that were written");
+        }
+    }
+
+    /**
+     * site.xml as it is when it is not built: the qualifier of every feature, in its URL
+     * and in its version, is "qualifier". Only that part changes, byte for byte, so a
+     * site.xml that was not built before the build comes back unchanged.
+     */
+    private static byte[] unbuilt(byte[] siteXml) {
+        // One byte is one char in ISO-8859-1, whatever the encoding of the file is.
+        String text = new String(siteXml, StandardCharsets.ISO_8859_1);
+        text = Pattern.compile("(<feature\\b[^>]*?\\burl=\"features/[^\"]*_\\d+\\.\\d+\\.\\d+)\\.[^\"]*\\.jar\"",
+                Pattern.DOTALL).matcher(text).replaceAll("$1." + QUALIFIER + ".jar\"");
+        text = Pattern.compile("(<feature\\b[^>]*?\\bversion=\"\\d+\\.\\d+\\.\\d+)\\.[^\"]*\"",
+                Pattern.DOTALL).matcher(text).replaceAll("$1." + QUALIFIER + "\"");
+        return text.getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    /** Deletes a file, or a directory with everything in it. A link is deleted, not followed. */
+    private static void deleteTree(Path path) throws IOException {
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            List<Path> children = new ArrayList<>();
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(path)) {
+                for (Path child : stream) {
+                    children.add(child);
+                }
+            }
+            for (Path child : children) {
+                deleteTree(child);
+            }
+        }
+        Files.deleteIfExists(path);
     }
 
     private static String detectOs() {
