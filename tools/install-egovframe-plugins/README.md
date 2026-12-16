@@ -38,7 +38,7 @@
 
 - JDK 11 이상과 `tar`, `zip` 명령이 필요하다. 저장소 최상위 폴더에서 실행한다.
 - 플랫폼 인자는 만들 패키지의 플랫폼이다. 스크립트를 실행하는 운영체제와 달라도 된다. macOS에서 세 플랫폼을 모두 만들 수 있다.
-- 설치할 업데이트 사이트를 zip 파일로 만들어서 위 표의 `05-egovframe-plugins` 폴더에 넣어 둔다.
+- 설치할 업데이트 사이트의 zip 파일이 위 표의 `05-egovframe-plugins` 폴더에 있어야 한다. `java tools/build-site.java`로 빌드하면 그 폴더에 `egovframe-plugins-vNN.zip`이 만들어진다.
 - `--eclipse`에는 설치를 실행할 Eclipse RCP를 지정한다. 스크립트를 실행하는 운영체제에서 실행되는 것이어야 하고, 패키지에 넣을 Eclipse와 버전이 같아야 한다.
 
 | 플랫폼 인자 | Eclipse 버전 | `--eclipse` |

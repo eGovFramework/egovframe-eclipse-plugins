@@ -20,6 +20,9 @@
   shell, because the launcher opens an error dialog and waits for it to be closed.
 
   tools/build-site.java puts this command together and runs it:  java tools/build-site.java
+  After a build that succeeded, build-site.java also packs the site directory into a zip
+  file and puts the site directory back as it was before the build, unless it is given
+  the no-archive option. That step is not part of this file; see build-site.java.
 
   What it does:
     1. refreshes and builds the workspace, so that the output folder (bin/) of every
