@@ -237,7 +237,9 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 - `<릴리스>`는 빌드에 사용한 Eclipse RCP의 `.eclipseproduct`에 있는 버전으로 정한다. 4.40은 `2026-06`이다.
 - 버전(`5.1.0`)은 `site.xml`에 있는 피쳐 버전에서 읽는다.
 - `NN`은 그 폴더에 있는 파일과 폴더의 이름에서 `-vNN` 번호가 가장 높은 것에 1을 더한 값이다. `egovframe-plugins-v02-설명.zip`처럼 번호 뒤에 글자가 붙은 이름도 번호로 센다. 하나도 없으면 `v01`이다.
-- 폴더가 없으면 빌드를 시작하기 전에 멈춘다. 폴더를 만들거나, `--archive-dir`로 다른 폴더를 지정하거나, `--no-archive`를 지정한다.
+- 폴더가 없으면 빌드를 시작하기 전에 폴더를 만들지 묻는다. `y`(또는 `yes`)라고 답하면 폴더를 만들고, 빌드한 뒤에 zip 파일을 그 폴더에 넣는다. 다른 답을 하거나 답을 입력할 수 없는 환경이면 폴더를 만들지 않고 빌드도 하지 않는다. `--archive-dir`로 지정한 폴더가 없을 때에도 똑같이 묻는다.
+- 다만 위 표의 폴더는 `/Users/EGOV-DEV/v5.1/05-egovframe-plugins` 폴더가 있을 때에만 만든다. 이 폴더까지 없으면 묻지 않고 멈춘다. 이때에는 `--archive-dir`로 폴더를 지정하거나 `--no-archive`를 지정한다.
+- 폴더를 새로 만든 뒤에 빌드가 실패하면, 만든 폴더를 다시 삭제한다.
 - zip 파일의 최상위에 `artifacts.jar`, `content.jar`, `features/`, `plugins/`, `site.xml`이 들어간다. macOS가 덧붙이는 파일(`.DS_Store`, `._*`, `__MACOSX`)은 넣지 않는다.
 - zip 파일은 다 쓴 다음에 다시 읽어서 확인하고, 그 뒤에 `update` 폴더를 정리한다. 빌드가 실패하거나 zip 파일을 만들지 못하면 `update` 폴더를 정리하지 않는다.
 - `build` 타깃을 실행하지 않을 때(예: `clean`만 지정)에는 zip 파일을 만들지 않는다.
@@ -251,7 +253,7 @@ RCP및 Plug-ins소스 설정과 빌드가 완료되면 테스트를 위하여 �
 | `--eclipse` | Eclipse RCP 실행 파일. macOS에서는 `.app` 폴더를 지정해도 된다. | 위 표의 위치 |
 | `--workspace` | 플러그인 프로젝트가 있는 Eclipse workspace | 저장소 최상위 폴더 |
 | `--buildfile` | Ant 빌드 파일 | `tools/build-site/build-site.xml` |
-| `--archive-dir` | zip 파일을 넣을 폴더. 이미 있는 폴더여야 한다. | 위 "결과물을 넣는 곳"의 폴더 |
+| `--archive-dir` | zip 파일을 넣을 폴더. 없는 폴더이면 만들지 묻는다. | 위 "결과물을 넣는 곳"의 폴더 |
 | `--no-archive` | zip 파일을 만들지 않는다. 결과물과 빌드 시각이 적힌 `site.xml`을 `update` 폴더에 그대로 둔다. | |
 
 옵션이 아닌 인자는 Ant에 그대로 전달한다.

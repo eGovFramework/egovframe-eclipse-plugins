@@ -1,6 +1,8 @@
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
@@ -48,9 +50,13 @@ import java.util.zip.ZipOutputStream;
  * <version> is the major.minor.micro of the features in site.xml, and NN is one more than
  * the highest number in that directory. Then it removes artifacts.jar, content.jar,
  * features/ and plugins/ from the site directory and puts site.xml back as it was before
- * the build, with every feature version ending in ".qualifier". The directory for the zip
- * file must exist. --archive-dir names another one, and --no-archive leaves the site in
- * the site directory, as "Build All" does.
+ * the build, with every feature version ending in ".qualifier". --archive-dir names
+ * another directory for the zip file, and --no-archive leaves the site in the site
+ * directory, as "Build All" does.
+ *
+ * When the directory for the zip file does not exist, it asks before the build whether to
+ * create it, and stops unless the answer is y. It does not ask about the default
+ * directory when even its 05-egovframe-plugins directory is missing: it stops then.
  *
  * Keep this file ASCII-only: before JDK 18, "java File.java" reads the source
  * in the platform encoding, which is not UTF-8 on Korean Windows.
@@ -75,9 +81,15 @@ public class BuildSite {
 
     /** The Ant target that completes the site. The site is archived only when it runs. */
     private static final String BUILD_TARGET = "build";
-    /** The directory that receives the zip file. The parts in braces are filled in. */
-    private static final String DEFAULT_ARCHIVE_DIR =
-            "/Users/EGOV-DEV/v{major}.{minor}/05-egovframe-plugins/eclipse-{release}/{version}";
+    /**
+     * The directory that receives the zip file: DEFAULT_ARCHIVE_DIR in DEFAULT_ARCHIVE_ROOT.
+     * The parts in braces are filled in. The root must exist. The directory is created,
+     * after a question, when it does not.
+     */
+    private static final String DEFAULT_ARCHIVE_ROOT = "/Users/EGOV-DEV/v{major}.{minor}/05-egovframe-plugins";
+    private static final String DEFAULT_ARCHIVE_DIR = "eclipse-{release}/{version}";
+    /** The name of DEFAULT_ARCHIVE_ROOT, for messages. */
+    private static final String ARCHIVE_ROOT_NAME = "05-egovframe-plugins";
     /** The zip file is ARCHIVE_PREFIX + NN + ARCHIVE_SUFFIX. */
     private static final String ARCHIVE_PREFIX = "egovframe-plugins-v";
     private static final String ARCHIVE_SUFFIX = ".zip";
@@ -97,9 +109,10 @@ public class BuildSite {
             "  --workspace DIR    Eclipse workspace that holds the plugin projects",
             "                     (default: " + DEFAULT_WORKSPACE + ")",
             "  --buildfile FILE   Ant build file (default: " + DEFAULT_BUILDFILE + ")",
-            "  --archive-dir DIR  existing directory that receives the zip file of the site",
-            "                     (default: " + DEFAULT_ARCHIVE_DIR + ",",
-            "                     from the Eclipse that builds and the versions in site.xml)",
+            "  --archive-dir DIR  directory that receives the zip file of the site",
+            "                     (default: " + DEFAULT_ARCHIVE_ROOT + "/",
+            "                     " + DEFAULT_ARCHIVE_DIR + ", from the Eclipse that builds and the",
+            "                     versions in site.xml)",
             "  --no-archive       leave the site in the site directory, as Build All does",
             "  --dry-run          print the command without running it",
             "  -h, -H, --help     show this help",
@@ -112,7 +125,10 @@ public class BuildSite {
                     + ARCHIVE_SUFFIX + " in the archive",
             "directory (NN: one more than the highest there). Then artifacts.jar, content.jar,",
             "features and plugins are removed from the site directory, and site.xml is put back",
-            "as it was, with every feature version ending in ." + QUALIFIER + ".");
+            "as it was, with every feature version ending in ." + QUALIFIER + ".",
+            "When the archive directory does not exist, the run asks whether to create it and",
+            "stops unless the answer is y. The default one must have its " + ARCHIVE_ROOT_NAME,
+            "directory: without that the run stops and does not ask.");
     
     // Example command, run from the repository root:
     // - command without options: `java tools/build-site.java`
@@ -211,6 +227,7 @@ public class BuildSite {
         archive &= antArgs.contains(BUILD_TARGET);
         Path siteDir = null;
         Path archivePath = null;
+        boolean archiveDirMissing = false;
         byte[] siteXmlBefore = null;
         if (archive) {
             siteDir = siteDir(antArgs, buildfilePath);
@@ -219,14 +236,23 @@ public class BuildSite {
                 fail("site.xml not found: " + siteXml);
             }
             siteXmlBefore = Files.readAllBytes(siteXml);
-            Path archiveDirPath = archiveDir == null
-                    ? defaultArchiveDir(eclipsePath, siteXml, siteXmlBefore)
-                    : resolve(currentDir, archiveDir, "Archive directory");
-            if (!Files.isDirectory(archiveDirPath)) {
-                fail("No directory for the zip file of the site: " + archiveDirPath
-                        + System.lineSeparator() + "Create it, name another one with --archive-dir,"
-                        + " or leave the site in " + siteDir + " with --no-archive.");
+            String hint = System.lineSeparator() + "Name a directory for the zip file with --archive-dir,"
+                    + " or leave the site in " + siteDir + " with --no-archive.";
+            Path archiveDirPath;
+            if (archiveDir == null) {
+                Path root = defaultArchiveDir(eclipsePath, siteXml, siteXmlBefore, true);
+                archiveDirPath = defaultArchiveDir(eclipsePath, siteXml, siteXmlBefore, false);
+                // Only the directory of one release and version is created, not the whole place.
+                if (!Files.isDirectory(root)) {
+                    fail("No directory for the zip files of the site: " + root + hint);
+                }
+            } else {
+                archiveDirPath = resolve(currentDir, archiveDir, "Archive directory");
             }
+            if (Files.exists(archiveDirPath) && !Files.isDirectory(archiveDirPath)) {
+                fail("Not a directory: " + archiveDirPath + hint);
+            }
+            archiveDirMissing = !Files.isDirectory(archiveDirPath);
             archivePath = nextArchive(archiveDirPath);
         }
 
@@ -247,6 +273,9 @@ public class BuildSite {
         System.out.println("Command  : " + display(command));
         if (archive) {
             System.out.println("Archive  : " + archivePath);
+            if (archiveDirMissing) {
+                System.out.println("           its directory does not exist: the run asks whether to create it");
+            }
             System.out.println("           then " + String.join(", ", SITE_OUTPUT) + " are removed from "
                     + siteDir + " and " + SITE_XML + " is put back");
         } else if (antArgs.contains(BUILD_TARGET)) {
@@ -254,6 +283,16 @@ public class BuildSite {
         }
         if (dryRun) {
             return;
+        }
+        if (archiveDirMissing) {
+            Path directory = archivePath.getParent();
+            if (!confirm("The directory for the zip file does not exist: " + directory
+                    + System.lineSeparator() + "Create it and put the zip file there?")) {
+                fail("Stopped: the directory was not created, and nothing was built."
+                        + System.lineSeparator() + "Name a directory for the zip file with --archive-dir,"
+                        + " or leave the site in " + siteDir + " with --no-archive.");
+            }
+            createArchiveDir(directory);
         }
         System.out.flush();
         int exitCode = new ProcessBuilder(command).inheritIO().start().waitFor();
@@ -283,8 +322,55 @@ public class BuildSite {
                 .toAbsolutePath().normalize();
     }
 
-    /** DEFAULT_ARCHIVE_DIR for the Eclipse that builds and for the versions in site.xml. */
-    private static Path defaultArchiveDir(Path eclipse, Path siteXml, byte[] content) throws IOException {
+    /** Asks a yes-or-no question on the console. Only y and yes are a yes; no answer is a no. */
+    private static boolean confirm(String question) throws IOException {
+        System.out.print(question + " [y/N] ");
+        System.out.flush();
+        String answer = new BufferedReader(new InputStreamReader(System.in)).readLine();
+        if (answer == null) {
+            // No console to answer from. End the line of the question.
+            System.out.println();
+            return false;
+        }
+        answer = answer.trim().toLowerCase(Locale.ROOT);
+        return answer.equals("y") || answer.equals("yes");
+    }
+
+    /**
+     * Creates the directory for the zip file, with the directories above it that are
+     * missing. They are removed again when the run ends and they are still empty, which
+     * is what a failed build leaves. With the zip file in it, the directory stays.
+     */
+    private static void createArchiveDir(Path directory) {
+        List<Path> created = new ArrayList<>();
+        for (Path missing = directory; missing != null && !Files.exists(missing); missing = missing.getParent()) {
+            created.add(missing);
+        }
+        try {
+            Files.createDirectories(directory);
+        } catch (IOException | RuntimeException e) {
+            fail("Cannot create the directory for the zip file: " + e + System.lineSeparator()
+                    + "Nothing was built.");
+        }
+        System.out.println("Created  : " + directory);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            // The deepest one first. Deleting a directory that is not empty fails, as intended.
+            for (Path path : created) {
+                try {
+                    Files.delete(path);
+                } catch (IOException | RuntimeException e) {
+                    return;
+                }
+            }
+        }));
+    }
+
+    /**
+     * DEFAULT_ARCHIVE_ROOT (rootOnly) or the directory in it, for the Eclipse that builds
+     * and for the versions in site.xml.
+     */
+    private static Path defaultArchiveDir(Path eclipse, Path siteXml, byte[] content, boolean rootOnly)
+            throws IOException {
         String hint = System.lineSeparator() + "Name the directory for the zip file with --archive-dir,"
                 + " or leave the site where it is built with --no-archive.";
         TreeSet<String> versions = new TreeSet<>();
@@ -323,9 +409,10 @@ public class BuildSite {
         String releaseName = String.format(Locale.ROOT, "%d-%02d", 2018 + months / 12, months % 12 + 1);
 
         String[] numbers = majorMinor.split("\\.");
-        return Paths.get(DEFAULT_ARCHIVE_DIR.replace("{major}", numbers[0]).replace("{minor}", numbers[1])
-                .replace("{release}", releaseName).replace("{version}", versions.first()))
+        Path root = Paths.get(DEFAULT_ARCHIVE_ROOT.replace("{major}", numbers[0]).replace("{minor}", numbers[1]))
                 .toAbsolutePath().normalize();
+        return rootOnly ? root : root.resolve(
+                DEFAULT_ARCHIVE_DIR.replace("{release}", releaseName).replace("{version}", versions.first()));
     }
 
     /**
@@ -336,12 +423,15 @@ public class BuildSite {
         Pattern name = Pattern.compile(".+-v(\\d+)(\\D.*)?");
         int highest = 0;
         int width = 2;
-        try (DirectoryStream<Path> entries = Files.newDirectoryStream(archiveDir)) {
-            for (Path entry : entries) {
-                Matcher matcher = name.matcher(entry.getFileName().toString());
-                if (matcher.matches() && matcher.group(1).length() <= 9) {
-                    highest = Math.max(highest, Integer.parseInt(matcher.group(1)));
-                    width = Math.max(width, matcher.group(1).length());
+        // A directory that is not there yet has nothing in it.
+        if (Files.isDirectory(archiveDir)) {
+            try (DirectoryStream<Path> entries = Files.newDirectoryStream(archiveDir)) {
+                for (Path entry : entries) {
+                    Matcher matcher = name.matcher(entry.getFileName().toString());
+                    if (matcher.matches() && matcher.group(1).length() <= 9) {
+                        highest = Math.max(highest, Integer.parseInt(matcher.group(1)));
+                        width = Math.max(width, matcher.group(1).length());
+                    }
                 }
             }
         }
