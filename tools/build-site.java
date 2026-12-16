@@ -58,6 +58,8 @@ import java.util.zip.ZipOutputStream;
  * create it, and stops unless the answer is y. It does not ask about the default
  * directory when even its 05-egovframe-plugins directory is missing: it stops then.
  *
+ * tools/build-site/README.md has the commands for this branch.
+ *
  * Keep this file ASCII-only: before JDK 18, "java File.java" reads the source
  * in the platform encoding, which is not UTF-8 on Korean Windows.
  */
@@ -128,7 +130,8 @@ public class BuildSite {
             "as it was, with every feature version ending in ." + QUALIFIER + ".",
             "When the archive directory does not exist, the run asks whether to create it and",
             "stops unless the answer is y. The default one must have its " + ARCHIVE_ROOT_NAME,
-            "directory: without that the run stops and does not ask.");
+            "directory: without that the run stops and does not ask.",
+            "tools/build-site/README.md has the commands for this branch.");
     
     // Example command, run from the repository root:
     // - command without options: `java tools/build-site.java`
