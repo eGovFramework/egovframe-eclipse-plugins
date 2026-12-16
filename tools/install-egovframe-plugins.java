@@ -51,7 +51,9 @@ import java.util.zip.ZipFile;
  *            -repository <repository> -installIU <feature>.feature.group/<version>,...
  *
  *   3. removes from the copy what running an Eclipse leaves behind (caches, logs, lock files).
- *   4. packs the copy into vNN/eGovFrameDev-<version>-<platform directory>.tar.gz (Linux)
+ *   4. makes the copy of the workspace open in the eGovFrame perspective: it removes the saved
+ *      layout of the workbench and names the perspective in the preferences of the workspace.
+ *   5. packs the copy into vNN/eGovFrameDev-<version>-<platform directory>.tar.gz (Linux)
  *      or .zip (macOS, Windows) and removes the copy, so that vNN holds the archive only.
  *
  * The features are the ones listed in update/site.xml. Each is installed in the newest version
@@ -119,6 +121,16 @@ public class InstallEgovframePlugins {
         ".metadata/.log",
     };
 
+    /** The perspective that the packed workspace opens in: the one of egovframework.dev.imp.core. */
+    private static final String PERSPECTIVE_ID = "egovframework.dev.imp.core.perspectives.egovperspective";
+    /** The saved layout of the workbench, relative to the workspace. It names the open perspective. */
+    private static final String WORKBENCH_LAYOUT = ".metadata/.plugins/org.eclipse.e4.workbench/workbench.xmi";
+    /** The preferences of org.eclipse.ui, relative to the workspace. */
+    private static final String UI_PREFERENCES =
+            ".metadata/.plugins/org.eclipse.core.runtime/.settings/org.eclipse.ui.prefs";
+    /** The preference that names the perspective of a workbench that has no saved layout. */
+    private static final String PERSPECTIVE_KEY = "defaultPerspectiveId";
+
     /**
      * The text files that p2 rewrites in the Eclipse, relative to it. p2 writes them with
      * the line separator of the system it runs on, so they are converted to the line
@@ -155,7 +167,8 @@ public class InstallEgovframePlugins {
             "It copies <base>/" + SOURCE_DIRECTORY + "/<platform directory>/... into the new directory",
             "<base>/" + PACKAGE_DIRECTORY + "/<platform directory>/<version>/vNN, installs the features that",
             SITE_XML + " lists into the copy, removes the caches, logs and lock files",
-            "that running an Eclipse leaves behind, and packs the copy into an archive there.",
+            "that running an Eclipse leaves behind, makes the workspace open in the eGovFrame",
+            "perspective, and packs the copy into an archive there.",
             "<base>/" + SOURCE_DIRECTORY + " is only read. The version is the Bundle-Version in",
             VERSION_MANIFEST + ".",
             "The default of --eclipse is relative to the directory of",
@@ -356,6 +369,9 @@ public class InstallEgovframePlugins {
             System.out.println("Install     : " + display(change));
             System.out.println("Clean       : " + String.join(", ", ECLIPSE_LEFTOVERS) + " (Eclipse), "
                     + String.join(", ", WORKSPACE_LEFTOVERS) + " (workspace)");
+            System.out.println("Perspective : " + PERSPECTIVE_ID);
+            System.out.println("              remove " + WORKSPACE_NAME + "/" + WORKBENCH_LAYOUT);
+            System.out.println("              set " + PERSPECTIVE_KEY + " in " + WORKSPACE_NAME + "/" + UI_PREFERENCES);
             System.out.println("Pack        : " + display(archiveCommand) + " (in " + buildDir + ")");
             System.out.println("Remove      : " + String.join(", ", items) + " in " + buildDir);
             return;
@@ -453,7 +469,11 @@ public class InstallEgovframePlugins {
             System.out.println("              " + name);
         }
 
-        // ---- 4. Pack ----
+        // ---- 4. Perspective ----
+        System.out.println("Perspective : " + PERSPECTIVE_ID);
+        setPerspective(buildDir.resolve(WORKSPACE_NAME), PERSPECTIVE_ID, platform.equals("windows"), buildDir);
+
+        // ---- 5. Pack ----
         long entries = 0;
         for (String item : items) {
             try (Stream<Path> paths = Files.walk(buildDir.resolve(item))) {
@@ -676,6 +696,50 @@ public class InstallEgovframePlugins {
                 removed.add(shownFrom.relativize(match).toString());
             }
         }
+    }
+
+    /**
+     * Makes a workspace open in a perspective. An Eclipse opens the perspective that the saved
+     * layout of the workbench names, and reads the preference only when there is no saved layout.
+     * So the layout is removed: the next start builds it again, with the perspective of the
+     * preference. A preference file that is new gets the line separator of the platform.
+     */
+    private static void setPerspective(Path workspace, String perspective, boolean crlf, Path shownFrom)
+            throws IOException {
+        Path layout = workspace.resolve(WORKBENCH_LAYOUT);
+        if (Files.exists(layout, LinkOption.NOFOLLOW_LINKS)) {
+            Files.delete(layout);
+            System.out.println("              removed " + shownFrom.relativize(layout));
+        }
+
+        Path file = workspace.resolve(UI_PREFERENCES);
+        String separator = crlf ? "\r\n" : "\n";
+        String setting = PERSPECTIVE_KEY + "=" + perspective;
+        List<String> lines = new ArrayList<>();
+        if (Files.isRegularFile(file)) {
+            // A preference file is a properties file. ISO-8859-1 keeps every byte of it.
+            String text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+            if (text.contains("\n")) {
+                separator = text.contains("\r\n") ? "\r\n" : "\n";
+            }
+            Pattern key = Pattern.compile("\\s*" + Pattern.quote(PERSPECTIVE_KEY) + "\\s*[=:].*");
+            for (String line : text.isEmpty() ? new String[0] : text.split("\r?\n")) {
+                if (line.equals(setting)) {
+                    System.out.println("              " + setting + " is in " + shownFrom.relativize(file)
+                            + " already");
+                    return;
+                }
+                if (!key.matcher(line).matches()) {
+                    lines.add(line);
+                }
+            }
+        } else {
+            lines.add("eclipse.preferences.version=1");
+        }
+        lines.add(setting);
+        Files.createDirectories(file.getParent());
+        Files.write(file, (String.join(separator, lines) + separator).getBytes(StandardCharsets.ISO_8859_1));
+        System.out.println("              set " + setting + " in " + shownFrom.relativize(file));
     }
 
     /**
