@@ -51,9 +51,12 @@ import java.util.zip.ZipFile;
  *            -repository <repository> -installIU <feature>.feature.group/<version>,...
  *
  *   3. removes from the copy what running an Eclipse leaves behind (caches, logs, lock files).
- *   4. makes the copy of the workspace open in the eGovFrame perspective: it removes the saved
+ *   4. sets the recent workspaces of the copy of the Eclipse (General > Startup and Shutdown >
+ *      Workspaces): one entry for Windows, WINDOWS_RECENT_WORKSPACE below, and none for macOS
+ *      and Linux. The source has the workspaces of the systems that it was prepared on.
+ *   5. makes the copy of the workspace open in the eGovFrame perspective: it removes the saved
  *      layout of the workbench and names the perspective in the preferences of the workspace.
- *   5. packs the copy into vNN/eGovFrameDev-<version>-<platform directory>.tar.gz (Linux)
+ *   6. packs the copy into vNN/eGovFrameDev-<version>-<platform directory>.tar.gz (Linux)
  *      or .zip (macOS, Windows) and removes the copy, so that vNN holds the archive only.
  *
  * The features are the ones listed in update/site.xml. Each is installed in the newest version
@@ -121,6 +124,17 @@ public class InstallEgovframePlugins {
         ".metadata/.log",
     };
 
+    /** The preferences of org.eclipse.ui.ide of an Eclipse, relative to it. */
+    private static final String IDE_PREFERENCES = "configuration/.settings/org.eclipse.ui.ide.prefs";
+    /** The preference that lists the recent workspaces, the first of which the launcher offers. */
+    private static final String RECENT_WORKSPACES_KEY = "RECENT_WORKSPACES";
+    /**
+     * The one recent workspace of the Windows package, where {product} is PRODUCT_NAME: the
+     * place of the workspace when the package is unpacked into a directory of its name on C:.
+     * The packages of macOS and Linux have no recent workspace.
+     */
+    private static final String WINDOWS_RECENT_WORKSPACE = "C:\\{product}\\" + WORKSPACE_NAME;
+
     /** The perspective that the packed workspace opens in: the one of egovframework.dev.imp.core. */
     private static final String PERSPECTIVE_ID = "egovframework.dev.imp.core.perspectives.egovperspective";
     /** The saved layout of the workbench, relative to the workspace. It names the open perspective. */
@@ -167,8 +181,9 @@ public class InstallEgovframePlugins {
             "It copies <base>/" + SOURCE_DIRECTORY + "/<platform directory>/... into the new directory",
             "<base>/" + PACKAGE_DIRECTORY + "/<platform directory>/<version>/vNN, installs the features that",
             SITE_XML + " lists into the copy, removes the caches, logs and lock files",
-            "that running an Eclipse leaves behind, makes the workspace open in the eGovFrame",
-            "perspective, and packs the copy into an archive there.",
+            "that running an Eclipse leaves behind, sets the recent workspaces of the Eclipse",
+            "(one for Windows, none for macOS and Linux), makes the workspace open in the",
+            "eGovFrame perspective, and packs the copy into an archive there.",
             "<base>/" + SOURCE_DIRECTORY + " is only read. The version is the Bundle-Version in",
             VERSION_MANIFEST + ".",
             "The default of --eclipse is relative to the directory of",
@@ -357,6 +372,11 @@ public class InstallEgovframePlugins {
         }
         System.out.println("Features    : " + features.size() + " (" + siteXml + ")");
 
+        // Only Windows has a place where a package is unpacked as a rule.
+        String recentWorkspace = platform.equals("windows")
+                ? WINDOWS_RECENT_WORKSPACE.replace("{product}", product) : "";
+        String recentWorkspaces = recentWorkspace.isEmpty() ? "none" : recentWorkspace;
+
         if (dryRun) {
             List<String> installed = director(launcher, "<temporary directory>", stagedEclipse, profile);
             installed.add("-listInstalledRoots");
@@ -370,6 +390,8 @@ public class InstallEgovframePlugins {
             System.out.println("Install     : " + display(change));
             System.out.println("Clean       : " + String.join(", ", ECLIPSE_LEFTOVERS) + " (Eclipse), "
                     + String.join(", ", WORKSPACE_LEFTOVERS) + " (workspace)");
+            System.out.println("Workspaces  : " + recentWorkspaces + " (" + RECENT_WORKSPACES_KEY + " in "
+                    + buildDir.relativize(stagedEclipse.resolve(IDE_PREFERENCES)) + ")");
             System.out.println("Perspective : " + PERSPECTIVE_ID);
             System.out.println("              remove " + WORKSPACE_NAME + "/" + WORKBENCH_LAYOUT);
             System.out.println("              set " + PERSPECTIVE_KEY + " in " + WORKSPACE_NAME + "/" + UI_PREFERENCES);
@@ -470,11 +492,16 @@ public class InstallEgovframePlugins {
             System.out.println("              " + name);
         }
 
-        // ---- 4. Perspective ----
-        System.out.println("Perspective : " + PERSPECTIVE_ID);
-        setPerspective(buildDir.resolve(WORKSPACE_NAME), PERSPECTIVE_ID, platform.equals("windows"), buildDir);
+        // ---- 4. Recent workspaces ----
+        boolean crlf = platform.equals("windows");
+        System.out.println("Workspaces  : " + recentWorkspaces);
+        setPreference(stagedEclipse.resolve(IDE_PREFERENCES), RECENT_WORKSPACES_KEY, recentWorkspace, crlf, buildDir);
 
-        // ---- 5. Pack ----
+        // ---- 5. Perspective ----
+        System.out.println("Perspective : " + PERSPECTIVE_ID);
+        setPerspective(buildDir.resolve(WORKSPACE_NAME), PERSPECTIVE_ID, crlf, buildDir);
+
+        // ---- 6. Pack ----
         long entries = 0;
         for (String item : items) {
             try (Stream<Path> paths = Files.walk(buildDir.resolve(item))) {
@@ -703,7 +730,7 @@ public class InstallEgovframePlugins {
      * Makes a workspace open in a perspective. An Eclipse opens the perspective that the saved
      * layout of the workbench names, and reads the preference only when there is no saved layout.
      * So the layout is removed: the next start builds it again, with the perspective of the
-     * preference. A preference file that is new gets the line separator of the platform.
+     * preference.
      */
     private static void setPerspective(Path workspace, String perspective, boolean crlf, Path shownFrom)
             throws IOException {
@@ -712,35 +739,62 @@ public class InstallEgovframePlugins {
             Files.delete(layout);
             System.out.println("              removed " + shownFrom.relativize(layout));
         }
+        setPreference(workspace.resolve(UI_PREFERENCES), PERSPECTIVE_KEY, perspective, crlf, shownFrom);
+    }
 
-        Path file = workspace.resolve(UI_PREFERENCES);
+    /**
+     * Sets one preference in a preference file of an Eclipse or of a workspace, and prints what
+     * it did. The line of the key is replaced where it is, and a key that is not there is added
+     * at the end. The other lines and the line separator of the file stay as they are; a file
+     * that is new gets CRLF or LF as asked. An empty value empties the line of the key, as
+     * removing every entry in the preference page does, and adds nothing when the key is not there.
+     */
+    private static void setPreference(Path file, String key, String value, boolean crlf, Path shownFrom)
+            throws IOException {
+        // A preference file is a properties file: these characters are escaped in a value.
+        StringBuilder escaped = new StringBuilder();
+        for (char c : value.toCharArray()) {
+            if ("\\:=#!".indexOf(c) >= 0) {
+                escaped.append('\\');
+            }
+            escaped.append(c);
+        }
+        String setting = key + "=" + escaped;
+        String shown = shownFrom.relativize(file).toString();
         String separator = crlf ? "\r\n" : "\n";
-        String setting = PERSPECTIVE_KEY + "=" + perspective;
         List<String> lines = new ArrayList<>();
+        boolean found = false;
         if (Files.isRegularFile(file)) {
-            // A preference file is a properties file. ISO-8859-1 keeps every byte of it.
+            // ISO-8859-1 keeps every byte of the file.
             String text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
             if (text.contains("\n")) {
                 separator = text.contains("\r\n") ? "\r\n" : "\n";
             }
-            Pattern key = Pattern.compile("\\s*" + Pattern.quote(PERSPECTIVE_KEY) + "\\s*[=:].*");
-            for (String line : text.isEmpty() ? new String[0] : text.split("\r?\n")) {
-                if (line.equals(setting)) {
-                    System.out.println("              " + setting + " is in " + shownFrom.relativize(file)
-                            + " already");
+            Pattern line = Pattern.compile("\\s*" + Pattern.quote(key) + "\\s*[=:].*");
+            for (String old : text.isEmpty() ? new String[0] : text.split("\r?\n")) {
+                if (!line.matcher(old).matches()) {
+                    lines.add(old);
+                } else if (old.equals(setting)) {
+                    System.out.println("              " + setting + " is in " + shown + " already");
                     return;
-                }
-                if (!key.matcher(line).matches()) {
-                    lines.add(line);
+                } else if (!found) {
+                    lines.add(setting);
+                    found = true;
                 }
             }
-        } else {
+        } else if (!value.isEmpty()) {
             lines.add("eclipse.preferences.version=1");
         }
-        lines.add(setting);
+        if (!found) {
+            if (value.isEmpty()) {
+                System.out.println("              no " + key + " in " + shown);
+                return;
+            }
+            lines.add(setting);
+        }
         Files.createDirectories(file.getParent());
         Files.write(file, (String.join(separator, lines) + separator).getBytes(StandardCharsets.ISO_8859_1));
-        System.out.println("              set " + setting + " in " + shownFrom.relativize(file));
+        System.out.println("              set " + setting + " in " + shown);
     }
 
     /**

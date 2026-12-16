@@ -7,8 +7,9 @@
 1. **복사**: `01-eclipse`에 있는 Eclipse와 `workspace-egov`를 `06-egovframe-eclipse`의 새 `vNN` 폴더로 복사한다. `01-eclipse`는 읽기만 한다.
 2. **설치**: 복사본에 p2 director로 `update/site.xml`의 피처 11개를 설치한다. 설치할 플러그인은 `05-egovframe-plugins`에 있는 업데이트 사이트 zip 파일에서 가져온다. *Help > Install New Software*로 설치한 것과 같은 결과가 된다.
 3. **정리**: 복사본에서 Eclipse를 실행한 흔적(OSGi 캐시, 로그, 잠금 파일)을 삭제한다.
-4. **perspective 설정**: 복사한 `workspace-egov`가 eGovFrame perspective로 열리도록 바꾼다.
-5. **압축**: 복사본을 압축하고 복사본을 삭제한다. `vNN` 폴더에는 압축 파일만 남는다.
+4. **Recent workspaces 정리**: 복사한 Eclipse의 최근 workspace 목록(*General > Startup and Shutdown > Workspaces*)을 정리한다. Windows용은 한 항목으로 바꾸고, macOS·Linux용은 모두 지운다.
+5. **perspective 설정**: 복사한 `workspace-egov`가 eGovFrame perspective로 열리도록 바꾼다.
+6. **압축**: 복사본을 압축하고 복사본을 삭제한다. `vNN` 폴더에는 압축 파일만 남는다.
 
 버전은 `egovframework.dev.imp.core/META-INF/MANIFEST.MF`의 `Bundle-Version`에서 읽는다. 버전이 4.3.2이므로 기준 폴더는 `/Users/EGOV-DEV/v4.3`이다.
 
@@ -118,10 +119,19 @@ java tools/install-egovframe-plugins.java macos \
 
 - 실행 도중에 실패하면 새로 만든 `vNN` 폴더를 삭제한다. 업데이트 사이트를 읽을 수 없으면 복사를 시작하기 전에 멈춘다.
 - 정리 단계에서 삭제하는 것은 Eclipse의 `configuration/org.eclipse.osgi`, `configuration/org.eclipse.core.runtime`, `configuration/org.eclipse.epp.mpc.ui`, `configuration/*.log`와 workspace의 `.metadata/.lock`, `.metadata/.lock_info`, `.metadata/.log`이다.
+- Recent workspaces 정리 단계에서는 복사한 Eclipse의 `configuration/.settings/org.eclipse.ui.ide.prefs`에 있는 `RECENT_WORKSPACES` 값을 바꾼다. `01-eclipse`에 있는 원본에는 그 Eclipse를 준비한 컴퓨터의 workspace 경로가 들어 있다.
+
+  | 플랫폼 | `RECENT_WORKSPACES` |
+  |---|---|
+  | `windows` | `C:\eGovFrameDev-4.3.2-Windows-64bit\workspace-egov` |
+  | `macos`, `linux` | 빈 값(항목 없음) |
+
+  - Windows용의 값은 압축 파일을 `C:\eGovFrameDev-4.3.2-Windows-64bit` 폴더에 풀었을 때의 `workspace-egov` 위치이다. Eclipse를 실행하면 workspace를 고르는 창에 이 경로가 먼저 나온다.
+  - 같은 파일의 다른 설정(`MAX_RECENT_WORKSPACES`, `SHOW_WORKSPACE_SELECTION_DIALOG` 등)과 줄바꿈은 그대로 둔다. 파일이나 `RECENT_WORKSPACES` 줄이 없으면 macOS·Linux용에서는 아무것도 하지 않는다.
 - perspective 설정 단계에서는 복사한 `workspace-egov`에서 두 가지를 바꾼다. `01-eclipse`에 있는 원본 workspace는 바꾸지 않는다.
   - `.metadata/.plugins/org.eclipse.e4.workbench/workbench.xmi`를 삭제한다. 이 파일에는 마지막으로 열려 있던 perspective(원본에서는 Java EE)와 창 크기, 뷰 배치가 저장되어 있다. 이 파일이 남아 있으면 Eclipse는 아래 설정을 읽지 않고 저장된 perspective로 연다.
   - `.metadata/.plugins/org.eclipse.core.runtime/.settings/org.eclipse.ui.prefs`에 `defaultPerspectiveId=egovframework.dev.imp.core.perspectives.egovperspective`를 넣는다. 파일에 있던 다른 설정(`showIntro=false` 등)과 줄바꿈은 그대로 둔다.
   - 패키지를 받은 사람이 Eclipse를 처음 실행하면 eGovFrame perspective의 기본 배치로 화면이 새로 만들어진다. 이 설정은 `workspace-egov`에만 적용되며, 새로 만드는 다른 workspace는 Eclipse의 기본 perspective(Java EE)로 열린다.
 - Windows용 패키지에서는 p2가 다시 쓴 설정 파일(`eclipse.ini`, `artifacts.xml`, `config.ini`, `bundles.info`, `platform.xml`)의 줄바꿈을 CRLF로 맞춘다.
 - Linux용 `tar.gz`에는 파일 소유자를 `root`로 기록하고, macOS가 덧붙이는 파일(`._*`, `.DS_Store`)은 넣지 않는다.
-- macOS에서 세 플랫폼의 패키지를 만드는 것까지 확인했다(2026-12-16). `macos` 패키지는 압축을 풀어 실행해서 eGovFrame perspective로 열리는 것을 확인했고, `linux`와 `windows` 패키지는 압축 파일 안의 workspace에 위 두 가지가 반영된 것만 확인했다. Linux·Windows용 패키지를 해당 운영체제에서 실행해 보는 것과, 스크립트를 Windows·Linux에서 실행하는 것은 확인하지 않았다.
+- macOS에서 세 플랫폼의 패키지를 만드는 것까지 확인했다(2026-12-16). `macos` 패키지는 압축을 풀어 실행해서 eGovFrame perspective로 열리는 것을 확인했고, `linux`와 `windows` 패키지는 압축 파일 안의 workspace에 위 두 가지가 반영된 것만 확인했다. 세 패키지의 `org.eclipse.ui.ide.prefs`는 손으로 만든 `v02` 패키지의 것과 같다. Linux·Windows용 패키지를 해당 운영체제에서 실행해 보는 것과, 스크립트를 Windows·Linux에서 실행하는 것은 확인하지 않았다.
