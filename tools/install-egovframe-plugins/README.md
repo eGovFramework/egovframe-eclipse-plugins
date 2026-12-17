@@ -9,7 +9,8 @@
 3. **정리**: 복사본에서 Eclipse를 실행한 흔적(OSGi 캐시, 로그, 잠금 파일)을 삭제한다.
 4. **Recent workspaces 정리**: 복사한 Eclipse의 최근 workspace 목록(*General > Startup and Shutdown > Workspaces*)을 정리한다. Windows용은 한 항목으로 바꾸고, macOS·Linux용은 모두 지운다.
 5. **perspective 설정**: 복사한 `workspace-egov`가 eGovFrame perspective로 열리도록 바꾼다.
-6. **압축**: 복사본을 압축하고 복사본을 삭제한다. `vNN` 폴더에는 압축 파일만 남는다.
+6. **JRE 초기화**: 복사한 `workspace-egov`에 등록되어 있는 JRE 목록(*Java > Installed JREs*)을 지운다. 패키지를 받은 사람이 Eclipse를 처음 실행하면 그 컴퓨터에 맞게 다시 만들어진다.
+7. **압축**: 복사본을 압축하고 복사본을 삭제한다. `vNN` 폴더에는 압축 파일만 남는다.
 
 버전은 `egovframework.dev.imp.core/META-INF/MANIFEST.MF`의 `Bundle-Version`에서 읽는다. 버전이 4.3.2이므로 기준 폴더는 `/Users/EGOV-DEV/v4.3`이다.
 
@@ -132,6 +133,18 @@ java tools/install-egovframe-plugins.java macos \
   - `.metadata/.plugins/org.eclipse.e4.workbench/workbench.xmi`를 삭제한다. 이 파일에는 마지막으로 열려 있던 perspective(원본에서는 Java EE)와 창 크기, 뷰 배치가 저장되어 있다. 이 파일이 남아 있으면 Eclipse는 아래 설정을 읽지 않고 저장된 perspective로 연다.
   - `.metadata/.plugins/org.eclipse.core.runtime/.settings/org.eclipse.ui.prefs`에 `defaultPerspectiveId=egovframework.dev.imp.core.perspectives.egovperspective`를 넣는다. 파일에 있던 다른 설정(`showIntro=false` 등)과 줄바꿈은 그대로 둔다.
   - 패키지를 받은 사람이 Eclipse를 처음 실행하면 eGovFrame perspective의 기본 배치로 화면이 새로 만들어진다. 이 설정은 `workspace-egov`에만 적용되며, 새로 만드는 다른 workspace는 Eclipse의 기본 perspective(Java EE)로 열린다.
+- JRE 초기화 단계에서는 복사한 `workspace-egov`에서 세 가지를 지운다. `01-eclipse`에 있는 원본 workspace에는 그 workspace를 준비한 컴퓨터의 JRE 경로가 들어 있으며, 원본은 바꾸지 않는다.
+
+  | 위치 (`.metadata/.plugins` 아래) | 지우는 것 |
+  |---|---|
+  | `org.eclipse.core.runtime/.settings/org.eclipse.jdt.launching.prefs` | `PREF_VM_XML`: Installed JREs 목록과 기본 JRE |
+  | `org.eclipse.jdt.launching` | 폴더 전체: 감지한 JRE 정보의 캐시 |
+  | `org.eclipse.core.runtime/.settings/org.eclipse.jdt.core.prefs` | `JRE_LIB`, `JRE_SRC`, `JRE_SRCROOT`: 기본 JRE의 경로를 담은 클래스패스 변수 |
+
+  - 같은 파일의 다른 설정(컴파일러 버전 등)과 줄바꿈은 그대로 둔다. 지울 것이 없으면 아무것도 하지 않는다.
+  - 패키지를 받은 사람이 Eclipse를 처음 실행하면 Eclipse에 내장된 JRE가 기본 JRE로 등록되고, *Detect available JVM installations at startup*(기본값이 켜짐)이 그 컴퓨터의 JDK를 찾아 목록에 추가한다.
+  - 설치된 JDK가 모두 나오지는 않는다. Windows용(Eclipse 2024-03)은 `JAVA_HOME`, `JDK_HOME` 환경 변수와 `~/.sdkman`에서만 찾는다. `C:\Program Files\Java` 등에 설치한 JDK는 환경 변수로 지정하지 않으면 목록에 나오지 않으므로 직접 추가해야 한다.
 - Windows용 패키지에서는 p2가 다시 쓴 설정 파일(`eclipse.ini`, `artifacts.xml`, `config.ini`, `bundles.info`, `platform.xml`)의 줄바꿈을 CRLF로 맞춘다.
 - Linux용 `tar.gz`에는 파일 소유자를 `root`로 기록하고, macOS가 덧붙이는 파일(`._*`, `.DS_Store`)은 넣지 않는다.
 - macOS에서 세 플랫폼의 패키지를 만드는 것까지 확인했다(2026-12-16). `macos` 패키지는 압축을 풀어 실행해서 eGovFrame perspective로 열리는 것을 확인했고, `linux`와 `windows` 패키지는 압축 파일 안의 workspace에 위 두 가지가 반영된 것만 확인했다. 세 패키지의 `org.eclipse.ui.ide.prefs`는 손으로 만든 `v02` 패키지의 것과 같다. Linux·Windows용 패키지를 해당 운영체제에서 실행해 보는 것과, 스크립트를 Windows·Linux에서 실행하는 것은 확인하지 않았다.
+- JRE 초기화 단계는 macOS에서 세 플랫폼의 패키지를 만들어 확인했다(2026-12-17). 세 패키지의 workspace에는 JRE 경로가 남아 있지 않다. `macos` 패키지는 압축을 풀어 실행해서, 내장된 JRE가 새 위치의 경로로 기본 JRE가 되고 그 컴퓨터의 JDK가 목록에 추가되는 것도 확인했다. `linux`와 `windows` 패키지의 JRE 감지는 해당 운영체제에서 확인하지 않았다.
