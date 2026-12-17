@@ -121,16 +121,16 @@ public class GenerateJobTestFileUtil {
 		
 		
 		String partOne = "";
-		if(packageName.length() > 0) { 
+		if(packageName.length() > 0) {
 			 packageName = packageName.substring(1, packageName.length());
 			 packageName = packageName.replaceAll("/", ".");
-			 partOne = 
-					"package " + packageName + ";\n" + 
-					"import static org.junit.Assert.assertEquals;\n" +
+			 partOne =
+					"package " + packageName + ";\n" +
+					"import static org.junit.jupiter.api.Assertions.assertEquals;\n" +
 					"import java.util.Date;\n";
 		} else {
-			partOne = 
-				"import static org.junit.Assert.assertEquals;\n" +
+			partOne =
+				"import static org.junit.jupiter.api.Assertions.assertEquals;\n" +
 				"import java.util.Date;\n";
 		}
 		   
@@ -145,16 +145,16 @@ public class GenerateJobTestFileUtil {
 		}
 		
 		String partTwo =
-			"import org.junit.Test;\n" +
-			"import org.junit.runner.RunWith;\n" +
+			"import org.junit.jupiter.api.Test;\n" +
+			"import org.junit.jupiter.api.extension.ExtendWith;\n" +
 			"import org.springframework.batch.core.BatchStatus;\n" +
 			"import org.springframework.batch.core.JobParametersBuilder;\n" +
 			"import org.springframework.beans.factory.annotation.Autowired;\n" +
 			"import org.springframework.beans.factory.annotation.Qualifier;\n" +
 			"import org.springframework.test.context.ContextConfiguration;\n" +
-			"import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;\n" +
+			"import org.springframework.test.context.junit.jupiter.SpringExtension;\n" +
 			"import org.egovframe.rte.bat.core.launch.support.EgovBatchRunner;\n" +
-			"@RunWith(SpringJUnit4ClassRunner.class)\n\n";
+			"@ExtendWith(SpringExtension.class)\n\n";
 		
 		String annotation = "/** \n * Test File Information \n"+
 			" * Job:: " + jobFilePath + "\n" +
