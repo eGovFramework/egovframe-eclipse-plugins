@@ -6,7 +6,7 @@
 
 1. **복사**: `01-eclipse`에 있는 Eclipse와 `workspace-egov`를 `06-egovframe-eclipse`의 새 `vNN` 폴더로 복사한다. `01-eclipse`는 읽기만 한다.
 2. **설치**: 복사본에 p2 director로 `update/site.xml`의 피처 11개를 설치한다. 설치할 플러그인은 `05-egovframe-plugins`에 있는 업데이트 사이트 zip 파일에서 가져온다. *Help > Install New Software*로 설치한 것과 같은 결과가 된다.
-3. **정리**: 복사본에서 Eclipse를 실행한 흔적(OSGi 캐시, 로그, 잠금 파일)을 삭제한다.
+3. **정리**: 복사본에서 Eclipse를 실행한 흔적(OSGi 캐시, 로그, 잠금 파일, 내장 브라우저 데이터)을 삭제한다.
 4. **Recent workspaces 정리**: 복사한 Eclipse의 최근 workspace 목록(*General > Startup and Shutdown > Workspaces*)을 정리한다. Windows용은 한 항목으로 바꾸고, macOS·Linux용은 모두 지운다.
 5. **perspective 설정**: 복사한 `workspace-egov`가 eGovFrame perspective로 열리도록 바꾼다.
 6. **JRE 초기화**: 복사한 `workspace-egov`에 등록되어 있는 JRE 목록(*Java > Installed JREs*)을 지운다. 패키지를 받은 사람이 Eclipse를 처음 실행하면 그 컴퓨터에 맞게 다시 만들어진다.
@@ -119,7 +119,7 @@ java tools/install-egovframe-plugins.java macos \
 ## 참고
 
 - 실행 도중에 실패하면 새로 만든 `vNN` 폴더를 삭제한다. 업데이트 사이트를 읽을 수 없으면 복사를 시작하기 전에 멈춘다.
-- 정리 단계에서 삭제하는 것은 Eclipse의 `configuration/org.eclipse.osgi`, `configuration/org.eclipse.core.runtime`, `configuration/org.eclipse.epp.mpc.ui`, `configuration/*.log`와 workspace의 `.metadata/.lock`, `.metadata/.lock_info`, `.metadata/.log`이다.
+- 정리 단계에서 삭제하는 것은 Eclipse의 `configuration/org.eclipse.osgi`, `configuration/org.eclipse.core.runtime`, `configuration/org.eclipse.epp.mpc.ui`, `configuration/*.log`와 workspace의 `.metadata/.lock`, `.metadata/.lock_info`, `.metadata/.log`, `.metadata/.plugins/org.eclipse.swt/EBWebView`이다. `EBWebView`는 Windows에서 Eclipse의 내장 브라우저(WebView2)가 방문 기록, 쿠키, 로그인 데이터를 저장하는 폴더이며, 내장 브라우저를 다시 사용하면 새로 만들어진다.
 - Recent workspaces 정리 단계에서는 복사한 Eclipse의 `configuration/.settings/org.eclipse.ui.ide.prefs`에 있는 `RECENT_WORKSPACES` 값을 바꾼다. `01-eclipse`에 있는 원본에는 그 Eclipse를 준비한 컴퓨터의 workspace 경로가 들어 있다.
 
   | 플랫폼 | `RECENT_WORKSPACES` |
