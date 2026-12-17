@@ -56,7 +56,10 @@ import java.util.zip.ZipFile;
  *      and Linux. The source has the workspaces of the systems that it was prepared on.
  *   5. makes the copy of the workspace open in the eGovFrame perspective: it removes the saved
  *      layout of the workbench and names the perspective in the preferences of the workspace.
- *   6. packs the copy into vNN/eGovFrameDev-<version>-<platform directory>.tar.gz (Linux)
+ *   6. clears the JREs that the copy of the workspace knows (Java > Installed JREs), which are
+ *      the ones of the system that the source was prepared on. The first start registers the
+ *      JRE of the Eclipse as the default again and detects the JREs of the system it runs on.
+ *   7. packs the copy into vNN/eGovFrameDev-<version>-<platform directory>.tar.gz (Linux)
  *      or .zip (macOS, Windows) and removes the copy, so that vNN holds the archive only.
  *
  * The features are the ones listed in update/site.xml. Each is installed in the newest version
@@ -145,6 +148,25 @@ public class InstallEgovframePlugins {
     /** The preference that names the perspective of a workbench that has no saved layout. */
     private static final String PERSPECTIVE_KEY = "defaultPerspectiveId";
 
+    /** The preferences of org.eclipse.jdt.launching, relative to the workspace. */
+    private static final String JRE_PREFERENCES =
+            ".metadata/.plugins/org.eclipse.core.runtime/.settings/org.eclipse.jdt.launching.prefs";
+    /** The preference that lists the installed JREs and names the default one. */
+    private static final String[] JRE_KEYS = {
+        "org.eclipse.jdt.launching.PREF_VM_XML",
+    };
+    /** What JDT has read from the JREs it has seen, relative to the workspace: it is built again. */
+    private static final String JRE_CACHE = ".metadata/.plugins/org.eclipse.jdt.launching";
+    /** The preferences of org.eclipse.jdt.core, relative to the workspace. */
+    private static final String JDT_PREFERENCES =
+            ".metadata/.plugins/org.eclipse.core.runtime/.settings/org.eclipse.jdt.core.prefs";
+    /** The classpath variables that hold paths of the default JRE. JDT sets them again. */
+    private static final String[] JDT_JRE_KEYS = {
+        "org.eclipse.jdt.core.classpathVariable.JRE_LIB",
+        "org.eclipse.jdt.core.classpathVariable.JRE_SRC",
+        "org.eclipse.jdt.core.classpathVariable.JRE_SRCROOT",
+    };
+
     /**
      * The text files that p2 rewrites in the Eclipse, relative to it. p2 writes them with
      * the line separator of the system it runs on, so they are converted to the line
@@ -183,7 +205,8 @@ public class InstallEgovframePlugins {
             SITE_XML + " lists into the copy, removes the caches, logs and lock files",
             "that running an Eclipse leaves behind, sets the recent workspaces of the Eclipse",
             "(one for Windows, none for macOS and Linux), makes the workspace open in the",
-            "eGovFrame perspective, and packs the copy into an archive there.",
+            "eGovFrame perspective, clears the installed JREs of the workspace, and packs the copy",
+            "into an archive there.",
             "<base>/" + SOURCE_DIRECTORY + " is only read. The version is the Bundle-Version in",
             VERSION_MANIFEST + ".",
             "The default of --eclipse is relative to the directory of",
@@ -394,6 +417,12 @@ public class InstallEgovframePlugins {
             System.out.println("Perspective : " + PERSPECTIVE_ID);
             System.out.println("              remove " + WORKSPACE_NAME + "/" + WORKBENCH_LAYOUT);
             System.out.println("              set " + PERSPECTIVE_KEY + " in " + WORKSPACE_NAME + "/" + UI_PREFERENCES);
+            System.out.println("JREs        : none");
+            System.out.println("              remove " + WORKSPACE_NAME + "/" + JRE_CACHE);
+            System.out.println("              remove " + String.join(", ", JRE_KEYS) + " from "
+                    + WORKSPACE_NAME + "/" + JRE_PREFERENCES);
+            System.out.println("              remove " + String.join(", ", JDT_JRE_KEYS) + " from "
+                    + WORKSPACE_NAME + "/" + JDT_PREFERENCES);
             System.out.println("Pack        : " + display(archiveCommand) + " (in " + buildDir + ")");
             System.out.println("Remove      : " + String.join(", ", items) + " in " + buildDir);
             return;
@@ -500,7 +529,11 @@ public class InstallEgovframePlugins {
         System.out.println("Perspective : " + PERSPECTIVE_ID);
         setPerspective(buildDir.resolve(WORKSPACE_NAME), PERSPECTIVE_ID, crlf, buildDir);
 
-        // ---- 6. Pack ----
+        // ---- 6. JREs ----
+        System.out.println("JREs        : none");
+        clearJres(buildDir.resolve(WORKSPACE_NAME), buildDir);
+
+        // ---- 7. Pack ----
         long entries = 0;
         for (String item : items) {
             try (Stream<Path> paths = Files.walk(buildDir.resolve(item))) {
@@ -739,6 +772,48 @@ public class InstallEgovframePlugins {
             System.out.println("              removed " + shownFrom.relativize(layout));
         }
         setPreference(workspace.resolve(UI_PREFERENCES), PERSPECTIVE_KEY, perspective, crlf, shownFrom);
+    }
+
+    /**
+     * Makes a workspace forget the JREs that were registered in it. An Eclipse that finds no list
+     * of JREs registers the JRE it runs on as the default one. The detection of JREs at startup
+     * is on unless the workspace turns it off, and it adds the JREs of the system to the list.
+     */
+    private static void clearJres(Path workspace, Path shownFrom) throws IOException {
+        Path cache = workspace.resolve(JRE_CACHE);
+        if (Files.exists(cache, LinkOption.NOFOLLOW_LINKS)) {
+            deleteTree(cache);
+            if (Files.exists(cache, LinkOption.NOFOLLOW_LINKS)) {
+                fail("Cannot remove " + cache);
+            }
+            System.out.println("              removed " + shownFrom.relativize(cache));
+        }
+        removePreferences(workspace.resolve(JRE_PREFERENCES), JRE_KEYS, shownFrom);
+        removePreferences(workspace.resolve(JDT_PREFERENCES), JDT_JRE_KEYS, shownFrom);
+    }
+
+    /**
+     * Removes the lines of some preferences from a preference file, and prints what it removed.
+     * The other lines and the line separators of the file stay as they are.
+     */
+    private static void removePreferences(Path file, String[] keys, Path shownFrom) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        // ISO-8859-1 keeps every byte of the file.
+        String text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+        String kept = text;
+        for (String key : keys) {
+            String rest = Pattern.compile("(?m)^[ \\t]*" + Pattern.quote(key) + "[ \\t]*[=:].*(?:\\R|\\z)")
+                    .matcher(kept).replaceAll("");
+            if (!rest.equals(kept)) {
+                System.out.println("              removed " + key + " from " + shownFrom.relativize(file));
+                kept = rest;
+            }
+        }
+        if (!kept.equals(text)) {
+            Files.write(file, kept.getBytes(StandardCharsets.ISO_8859_1));
+        }
     }
 
     /**
