@@ -5,7 +5,7 @@
     <groupId>eGovframeBatch</groupId>
     <artifactId>eGovframeBatch.example</artifactId>
     <packaging>jar</packaging>
-    <version>4.2.0</version>
+    <version>4.3.2</version>
     <name>eGovframeBatch.pom</name>
     <url>http://www.egovframe.go.kr</url>
 
@@ -17,9 +17,9 @@
 	</licenses>
 
 	<properties>
-		<spring.maven.artifact.version>5.3.27</spring.maven.artifact.version>
-        <org.egovframe.rte.version>4.2.0</org.egovframe.rte.version>
-		<batch.maven.artifact.version>4.3.8</batch.maven.artifact.version>
+		<spring.maven.artifact.version>5.3.39-egov.2</spring.maven.artifact.version>
+        <org.egovframe.rte.version>4.3.2</org.egovframe.rte.version>
+		<batch.maven.artifact.version>4.3.10</batch.maven.artifact.version>
 	</properties>
 
     <repositories>
@@ -46,10 +46,28 @@
     </repositories>
 
 	<parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>2.7.12</version>
+        <groupId>org.egovframe.boot</groupId>
+        <artifactId>org.egovframe.boot.starter.parent</artifactId>
+        <version>4.3.2</version>
+        <relativePath/>
     </parent>
+
+	<!-- Spring Boot 2.7 uses SLF4J 1.7: replace log4j-slf4j2-impl of eGovFrame RTE with log4j-slf4j-impl -->
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.egovframe.rte</groupId>
+				<artifactId>org.egovframe.rte.fdl.logging</artifactId>
+				<version>${org.egovframe.rte.version}</version>
+				<exclusions>
+					<exclusion>
+						<groupId>org.apache.logging.log4j</groupId>
+						<artifactId>log4j-slf4j2-impl</artifactId>
+					</exclusion>
+				</exclusions>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
 	
@@ -76,6 +94,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>
 			<optional>true</optional>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.logging.log4j</groupId>
+			<artifactId>log4j-slf4j-impl</artifactId>
 		</dependency>
 		<!-- spring boot dependency end -->
 	
