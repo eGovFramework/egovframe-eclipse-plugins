@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,21 @@ import egovframework.dev.imp.core.utils.EgovJavaElementUtil;
 import egovframework.dev.imp.core.utils.XmlUtil;
 
 public class HandlePomXMLFileUtil {
+
+	/** 추가할 실행환경 배치 라이브러리 */
+	private static final String EGOV_BATCH_GROUP_ID = "org.egovframe.rte";
+	private static final String EGOV_BATCH_ARTIFACT_ID = "org.egovframe.rte.bat.core";
+	private static final String EGOV_BATCH_VERSION = "4.3.2";
+
+	/** 추가할 Spring Batch 라이브러리 */
+	private static final String SPRING_BATCH_GROUP_ID = "org.springframework.batch";
+	private static final String SPRING_BATCH_INFRA_ARTIFACT_ID = "spring-batch-infrastructure";
+	private static final String SPRING_BATCH_CORE_ARTIFACT_ID = "spring-batch-core";
+	private static final String SPRING_BATCH_VERSION = "4.3.10";
+
+	/** 실행환경 배치 라이브러리의 artifactId (이전 버전의 이름 포함) */
+	private static final List<String> EGOV_BATCH_ARTIFACT_IDS = Arrays.asList("org.egovframe.rte.bat.core",
+			"egovframework.rte.bat.core");
 
 	/**
 	 * is pom.xml exist
@@ -105,7 +121,7 @@ public class HandlePomXMLFileUtil {
 	}
 
 	/**
-	 * pom 있을 경우 batch 있는지 확인 후 수정
+	 * pom 있을 경우 batch 있는지 확인 후 수정. 실행환경 배치 라이브러리가 이미 있으면 수정하지 않는다.
 	 * 
 	 * @param actualFile
 	 * @param project
@@ -120,61 +136,34 @@ public class HandlePomXMLFileUtil {
 
 			if (oriNodes != null) {
 
-				boolean eGovBatchNoExist = true; // eGovFrame Batch 디펜던시 존재여부
 				boolean springBatchInfraNoExist = true; // spring Batch infrastructure 디펜더시 존재여부
 				boolean springBatchCoreNoExist = true; // spring Batch core 디펜더시 존재여부
-				Node oriDependency = null;
 
-				// 디펜던시 존재여부 및 버전 확인
+				// 디펜던시 존재여부 확인
 				for (int j = 0; oriNodes.getLength() > j; j++) {
-					oriDependency = oriNodes.item(j);
-					Node oriArtifactId = XmlUtil.getNode(oriDependency, "./artifactId");
-
-					if (oriArtifactId != null
-							&& oriArtifactId.getFirstChild().getNodeValue().equals("egovframework.rte.bat.core")) {
-						eGovBatchNoExist = false;
-						Node oriVersion = XmlUtil.getNode(oriDependency, "./version");
-
-						// 현재 3.1.0 버전의 eGovBatch 적용 (2017.07.05 sh.jang)
-						if (oriVersion != null && !oriVersion.getFirstChild().getNodeValue().equals("4.2.0")) {
-							oriVersion.getFirstChild().setNodeValue("4.2.0");
-						}
+					Node oriArtifactId = XmlUtil.getNode(oriNodes.item(j), "./artifactId");
+					if (oriArtifactId == null) {
+						continue;
 					}
 
-					if (oriArtifactId != null
-							&& oriArtifactId.getFirstChild().getNodeValue().equals("spring-batch-infrastructure")) {
+					String artifactId = oriArtifactId.getTextContent().trim();
+					if (EGOV_BATCH_ARTIFACT_IDS.contains(artifactId)) {
+						return;
+					} else if (SPRING_BATCH_INFRA_ARTIFACT_ID.equals(artifactId)) {
 						springBatchInfraNoExist = false;
-					}
-
-					if (oriArtifactId != null
-							&& oriArtifactId.getFirstChild().getNodeValue().equals("spring-batch-core")) {
+					} else if (SPRING_BATCH_CORE_ARTIFACT_ID.equals(artifactId)) {
 						springBatchCoreNoExist = false;
 					}
 				}
 
-				// 4.2 batch 적용 (2017.07.04 sh.jang)
-				if (eGovBatchNoExist) {
-					String xmlStr = "<dependency>" + "\n\t\t\t<groupId>" + "org.egovframe.rte" + "</groupId>"
-							+ "\n\t\t\t<artifactId>" + "org.egovframe.rte.bat.core" + "</artifactId>"
-							+ "\n\t\t\t<version>" + "4.2.0" + "</version>\n\t\t" + "</dependency>" + "\n ";
-
-					XmlUtil.addFirstNode(rootNode, "/project/dependencies", xmlStr, "\n\t\t", "\t");
-				}
+				addDependency(rootNode, EGOV_BATCH_GROUP_ID, EGOV_BATCH_ARTIFACT_ID, EGOV_BATCH_VERSION);
 
 				if (springBatchInfraNoExist) {
-					String xmlStr = "<dependency>" + "\n\t\t\t<groupId>" + "org.springframework.batch" + "</groupId>"
-							+ "\n\t\t\t<artifactId>" + "spring-batch-infrastructure" + "</artifactId>"
-							+ "\n\t\t\t<version>" + "4.3.8" + "</version>\n\t\t" + "</dependency>" + "\n ";
-
-					XmlUtil.addFirstNode(rootNode, "/project/dependencies", xmlStr, "\n\t\t", "\t");
+					addDependency(rootNode, SPRING_BATCH_GROUP_ID, SPRING_BATCH_INFRA_ARTIFACT_ID, SPRING_BATCH_VERSION);
 				}
 
 				if (springBatchCoreNoExist) {
-					String xmlStr = "<dependency>" + "\n\t\t\t<groupId>" + "org.springframework.batch" + "</groupId>"
-							+ "\n\t\t\t<artifactId>" + "spring-batch-core" + "</artifactId>" + "\n\t\t\t<version>"
-							+ "4.3.8" + "</version>\n\t\t" + "</dependency>" + "\n ";
-
-					XmlUtil.addFirstNode(rootNode, "/project/dependencies", xmlStr, "\n\t\t", "\t");
+					addDependency(rootNode, SPRING_BATCH_GROUP_ID, SPRING_BATCH_CORE_ARTIFACT_ID, SPRING_BATCH_VERSION);
 				}
 
 				// 파일을 생성한다.
@@ -186,6 +175,24 @@ public class HandlePomXMLFileUtil {
 		} catch (Exception e) {
 			BatchNatureLog.logError(e);
 		}
+	}
+
+	/**
+	 * pom의 dependencies 맨 앞에 디펜던시 추가
+	 * 
+	 * @param rootNode
+	 * @param groupId
+	 * @param artifactId
+	 * @param version
+	 * @throws Exception
+	 */
+	private static void addDependency(Node rootNode, String groupId, String artifactId, String version)
+			throws Exception {
+		String xmlStr = "<dependency>" + "\n\t\t\t<groupId>" + groupId + "</groupId>" + "\n\t\t\t<artifactId>"
+				+ artifactId + "</artifactId>" + "\n\t\t\t<version>" + version + "</version>\n\t\t" + "</dependency>"
+				+ "\n ";
+
+		XmlUtil.addFirstNode(rootNode, "/project/dependencies", xmlStr, "\n\t\t", "\t");
 	}
 
 	/**
