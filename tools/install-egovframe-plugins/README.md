@@ -25,7 +25,7 @@
 | `windows` | `Windows-64bit/eGovFrameDev-5.1.0-Windows-64bit/eclipse`<br>`Windows-64bit/eGovFrameDev-5.1.0-Windows-64bit/workspace-egov` | `eclipse-2026-06/5.1.0/*-vNN.zip` | `Windows-64bit/5.1.0/vNN/eGovFrameDev-5.1.0-Windows-64bit.zip` |
 
 - `macos`는 `macOS-AArch64` 패키지를 만든다. `macOS-x86_64` 패키지는 만들지 않는다.
-- `linux`와 `windows`는 위 표의 `01-eclipse` 경로에 Eclipse와 `workspace-egov`를 넣은 뒤에 실행할 수 있다. 2026-12-16 현재 `01-eclipse`에는 `Linux-64bit`와 `Windows-64bit` 폴더가 없으므로, 그 전에 실행하면 `Not found` 메시지를 출력하고 멈춘다.
+- `linux`와 `windows`는 위 표의 `01-eclipse` 경로에 압축을 푼 Eclipse와 `workspace-egov`가 있어야 실행할 수 있다. 없으면 `Not found` 메시지를 출력하고 멈춘다.
 
 ### 업데이트 사이트를 고르는 규칙
 
@@ -127,5 +127,5 @@ java tools/install-egovframe-plugins.java macos \
   - 설치된 JDK가 모두 나오지는 않는다. Windows용은 `JAVA_HOME`, `JDK_HOME` 환경 변수와 `Program Files` 아래의 `Java`, `Eclipse Adoptium` 등의 폴더에서 찾는다.
 - Windows용 패키지에서는 p2가 다시 쓴 설정 파일(`eclipse.ini`, `artifacts.xml`, `config.ini`, `bundles.info`, `platform.xml`)의 줄바꿈을 CRLF로 맞춘다.
 - Linux용 `tar.gz`에는 파일 소유자를 `root`로 기록하고, macOS가 덧붙이는 파일(`._*`, `.DS_Store`)은 넣지 않는다.
-- macOS에서 `macos` 패키지를 만드는 것까지 확인했다(2026-12-16, Eclipse 2026-06). 그 패키지의 압축을 풀어 실행해서 eGovFrame perspective로 열리는 것도 확인했다. `linux`와 `windows`는 `5.1.x`에서 실행해 보지 않았고, 스크립트를 Windows·Linux에서 실행하는 것도 확인하지 않았다.
-- JRE 초기화 단계는 macOS에서 `macos` 패키지를 만들어 확인했다(2026-12-17). 압축을 풀어 실행해서, 내장된 JRE가 새 위치의 경로로 기본 JRE가 되고 그 컴퓨터의 JDK가 목록에 추가되는 것도 확인했다. `linux`와 `windows`의 JRE 감지는 확인하지 않았다.
+- macOS에서 세 플랫폼의 패키지를 만드는 것까지 확인했다(`macos`는 2026-12-16, `linux`와 `windows`는 2026-12-17, Eclipse 2026-06). `macos` 패키지는 압축을 풀어 실행해서 eGovFrame perspective로 열리는 것을 확인했고, `linux`와 `windows` 패키지는 압축 파일 안에 피처 11개와 위의 설정이 반영된 것만 확인했다. Linux·Windows용 패키지를 해당 운영체제에서 실행해 보는 것과, 스크립트를 Windows·Linux에서 실행하는 것은 확인하지 않았다.
+- JRE 초기화 단계는 macOS에서 세 플랫폼의 패키지를 만들어 확인했다(2026-12-17). 세 패키지의 workspace에는 JRE 경로가 남아 있지 않다. `macos` 패키지는 압축을 풀어 실행해서, 내장된 JRE가 새 위치의 경로로 기본 JRE가 되고 그 컴퓨터의 JDK가 목록에 추가되는 것도 확인했다. `linux`와 `windows` 패키지의 JRE 감지는 해당 운영체제에서 확인하지 않았다.
