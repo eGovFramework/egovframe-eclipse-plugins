@@ -158,6 +158,10 @@ public class BatchJobTestCustomizePage extends WizardPage {
 	/** reuse 파일내 job name 정보 */
 	private ArrayList<String> testFileJobName = new ArrayList<String>();
 
+	/** 생성된 test 파일을 찾을 때 사용하는 Annotation (JUnit 5, 이전 버전에서 생성한 JUnit 4) */
+	private static final String[] TEST_FILE_ANNOTATIONS = { "@ExtendWith(SpringExtension.class)", //$NON-NLS-1$
+			"@RunWith(SpringJUnit4ClassRunner.class)" }; //$NON-NLS-1$
+
 	/**
 	 * BatchJobTestCustomizePage의 생성자
 	 * 
@@ -1098,8 +1102,10 @@ public class BatchJobTestCustomizePage extends WizardPage {
 	 */
 	private String[] getExistTestFile() {
 
-		Map<String, IFile> foundJavaFiles = FindFilesinProjectUtil.findXMLFiles(context,
-				"@RunWith(SpringJUnit4ClassRunner.class)", "*.java", false); //$NON-NLS-1$ //$NON-NLS-2$
+		Map<String, IFile> foundJavaFiles = new LinkedHashMap<String, IFile>();
+		for (String annotation : TEST_FILE_ANNOTATIONS) {
+			foundJavaFiles.putAll(FindFilesinProjectUtil.findXMLFiles(context, annotation, "*.java", false)); //$NON-NLS-1$
+		}
 
 		ArrayList<String> resultFile = new ArrayList<String>();
 
@@ -1128,7 +1134,7 @@ public class BatchJobTestCustomizePage extends WizardPage {
 						if (inputLine.length() != 0 && inputLine.contains("String jobName")) { //$NON-NLS-1$
 							String[] jobNameSplit = inputLine.trim().split("\""); //$NON-NLS-1$
 							if (!NullUtil.isNull(jobNameSplit) && jobNameSplit.length >= 2) {
-								testFileJobName.add(i, testFile + "::" + jobNameSplit[jobNameSplit.length - 2]); //$NON-NLS-1$
+								testFileJobName.add(testFile + "::" + jobNameSplit[jobNameSplit.length - 2]); //$NON-NLS-1$
 							}
 						}
 					}
