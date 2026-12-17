@@ -50,7 +50,8 @@ import java.util.zip.ZipFile;
  *            -destination <copy> -profile <profile>
  *            -repository <repository> -installIU <feature>.feature.group/<version>,...
  *
- *   3. removes from the copy what running an Eclipse leaves behind (caches, logs, lock files).
+ *   3. removes from the copy what running an Eclipse leaves behind (caches, logs, lock files
+ *      and the data of the internal browser).
  *   4. sets the recent workspaces of the copy of the Eclipse (General > Startup and Shutdown >
  *      Workspaces): one entry for Windows, WINDOWS_RECENT_WORKSPACE below, and none for macOS
  *      and Linux. The source has the workspaces of the systems that it was prepared on.
@@ -110,7 +111,8 @@ public class InstallEgovframePlugins {
 
     /**
      * What running an Eclipse leaves behind, relative to the Eclipse and to the workspace:
-     * caches that the next start builds again, logs and lock files. They are removed from the
+     * caches that the next start builds again, logs, lock files and the data of the internal
+     * browser, which may hold what was visited and signed in to. They are removed from the
      * copy before it is packed, as they are not in the packages that were built by hand.
      * A "*" is allowed in the last name.
      */
@@ -125,6 +127,8 @@ public class InstallEgovframePlugins {
         // Written since Eclipse 2025-06: the user, host and process that held the lock.
         ".metadata/.lock_info",
         ".metadata/.log",
+        // The profile of the internal browser on Windows (WebView2): history, cookies, logins.
+        ".metadata/.plugins/org.eclipse.swt/EBWebView",
     };
 
     /** The preferences of org.eclipse.ui.ide of an Eclipse, relative to it. */
@@ -202,8 +206,8 @@ public class InstallEgovframePlugins {
             "  -h, -H, --help     show this help",
             "It copies <base>/" + SOURCE_DIRECTORY + "/<platform directory>/... into the new directory",
             "<base>/" + PACKAGE_DIRECTORY + "/<platform directory>/<version>/vNN, installs the features that",
-            SITE_XML + " lists into the copy, removes the caches, logs and lock files",
-            "that running an Eclipse leaves behind, sets the recent workspaces of the Eclipse",
+            SITE_XML + " lists into the copy, removes the caches, logs, lock files and",
+            "browser data that running an Eclipse leaves behind, sets the recent workspaces of the Eclipse",
             "(one for Windows, none for macOS and Linux), makes the workspace open in the",
             "eGovFrame perspective, clears the installed JREs of the workspace, and packs the copy",
             "into an archive there.",
