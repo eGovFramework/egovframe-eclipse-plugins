@@ -58,6 +58,9 @@ import egovframework.hdev.imp.ide.model.DeviceAPIContext;
  */
 abstract public class DeviceAPIProjectCreationPage extends DeviceAPIBaseProjectCreationPage {
 
+	private boolean groupIdEdited;
+	private boolean updatingGroupId;
+
 	/** 위젯 */
 	protected Text groupIdText;
 	protected Text artifactIdText;
@@ -108,6 +111,9 @@ abstract public class DeviceAPIProjectCreationPage extends DeviceAPIBaseProjectC
 		groupIdText = IdeUIUtil.createTextField(mavenGroup, DeviceAPIMessages.PROJECT_CREATION_GROUP_ID_LABEL);
 		groupIdText.addModifyListener(new ModifyListener() {
 			public void modifyText(ModifyEvent e) {
+				if (!updatingGroupId) {
+					groupIdEdited = !groupIdText.getText().isEmpty();
+				}
 				setPageComplete(validatePage());
 			}
 		});
@@ -134,7 +140,6 @@ abstract public class DeviceAPIProjectCreationPage extends DeviceAPIBaseProjectC
 	 */
 	private void updateArtifactId() {
 		String projectName = getDeviceapiProjectName();
-		String groupId = ""; //$NON-NLS-1$
 		String artifactId = ""; //$NON-NLS-1$
 
 		if ((projectName.length() > 0) && (".".equals(projectName.substring(projectName.length() - 1)))) { //$NON-NLS-1$
@@ -144,8 +149,15 @@ abstract public class DeviceAPIProjectCreationPage extends DeviceAPIBaseProjectC
 		artifactId = projectName;
 
 		if (projectName.lastIndexOf(".") > 0) { //$NON-NLS-1$
-			groupId = projectName.substring(0, projectName.lastIndexOf(".")); //$NON-NLS-1$
-			groupIdText.setText(TextProcessor.process(groupId));
+			if (!groupIdEdited) {
+				String groupId = projectName.substring(0, projectName.lastIndexOf(".")); //$NON-NLS-1$
+				updatingGroupId = true;
+				try {
+					groupIdText.setText(TextProcessor.process(groupId));
+				} finally {
+					updatingGroupId = false;
+				}
+			}
 			artifactId = projectName.substring(projectName.lastIndexOf(".") + 1); //$NON-NLS-1$
 		}
 
