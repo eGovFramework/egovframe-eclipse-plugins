@@ -242,7 +242,7 @@ public abstract class BatchBaseProjectCreationPage extends WizardPage {
 		locationPathText.setLayoutData(locationComboData);
 		locationPathText.addModifyListener(new ModifyListener() {
 			public void modifyText(ModifyEvent e) {
-				validatePage();
+				setPageComplete(validatePage());
 			}
 		});
 		updateProjectName(""); //$NON-NLS-1$
@@ -266,9 +266,8 @@ public abstract class BatchBaseProjectCreationPage extends WizardPage {
 
 				String selectedDir = dialog.open();
 				if (selectedDir != null) {
-					locationPathText.setText(selectedDir);
 					useDefaultWorkspaceLocationButton.setSelection(false);
-					validatePage();
+					locationPathText.setText(selectedDir);
 				}
 			}
 		});
@@ -498,7 +497,7 @@ public abstract class BatchBaseProjectCreationPage extends WizardPage {
 	@Override
 	public void setVisible(boolean visible) {
 		if (visible) {
-			validatePage();
+			setPageComplete(validatePage());
 		}
 		super.setVisible(visible);
 	}

@@ -85,7 +85,7 @@ public class TemplateMSAProjectSelectPage extends WizardPage{
 		radioMSA1 = new Button(templateGroup, SWT.RADIO);
 		radioMSA1.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageDiscoveryTitle);
 		radioMSA1.setLayoutData(radio);
-		radioMSA1.addListener(SWT.MouseDown, listener);
+		radioMSA1.addListener(SWT.Selection, listener);
 		radioMSA1.setSelection(true);
 		
 		/* Default setting : Spring Cloud Service Discovery*/
@@ -96,49 +96,49 @@ public class TemplateMSAProjectSelectPage extends WizardPage{
 		radioMSA2 = new Button(templateGroup, SWT.RADIO);
 		radioMSA2.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageConfigTitle);
 		radioMSA2.setLayoutData(radio);
-		radioMSA2.addListener(SWT.MouseDown, listener);
+		radioMSA2.addListener(SWT.Selection, listener);
 		
 		/*Spring Cloud Gateway을 생성한다*/
 		radioMSA3 = new Button(templateGroup, SWT.RADIO );
 		radioMSA3.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageGatewayTitle);
 		radioMSA3.setLayoutData(radio);
-		radioMSA3.addListener(SWT.MouseDown, listener);
+		radioMSA3.addListener(SWT.Selection, listener);
 		
 		/*Board Service*/
 		radioMSA4 = new Button(templateGroup, SWT.RADIO);
 		radioMSA4.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageBoardTitle);
 		radioMSA4.setLayoutData(radio);
-		radioMSA4.addListener(SWT.MouseDown, listener);
+		radioMSA4.addListener(SWT.Selection, listener);
 		
 		/*Portal Service*/
 		radioMSA5 = new Button(templateGroup, SWT.RADIO);
 		radioMSA5.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPagePortalTitle);
 		radioMSA5.setLayoutData(radio);
-		radioMSA5.addListener(SWT.MouseDown, listener);
+		radioMSA5.addListener(SWT.Selection, listener);
 		
 		/*User Service*/
 		radioMSA6 = new Button(templateGroup, SWT.RADIO);
 		radioMSA6.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageUserTitle);
 		radioMSA6.setLayoutData(radio);
-		radioMSA6.addListener(SWT.MouseDown, listener);
+		radioMSA6.addListener(SWT.Selection, listener);
 		
 		/*Reserve Check Service*/
 		radioMSA7 = new Button(templateGroup, SWT.RADIO);
 		radioMSA7.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageReserveCheckTitle);
 		radioMSA7.setLayoutData(radio);
-		radioMSA7.addListener(SWT.MouseDown, listener);
+		radioMSA7.addListener(SWT.Selection, listener);
 		
 		/*Reserve Item Service*/
 		radioMSA8 = new Button(templateGroup, SWT.RADIO);
 		radioMSA8.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageReserveItemTitle);
 		radioMSA8.setLayoutData(radio);
-		radioMSA8.addListener(SWT.MouseDown, listener);
+		radioMSA8.addListener(SWT.Selection, listener);
 		
 		/*Reserve Request Service*/
 		radioMSA9 = new Button(templateGroup, SWT.RADIO);
 		radioMSA9.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageReserveRequestTitle);
 		radioMSA9.setLayoutData(radio);
-		radioMSA9.addListener(SWT.MouseDown, listener);
+		radioMSA9.addListener(SWT.Selection, listener);
 		
 	}
 	
@@ -179,6 +179,9 @@ public class TemplateMSAProjectSelectPage extends WizardPage{
 		
 		public void handleEvent(Event event) {
 			Button button = (Button) event.widget;
+			if (!button.getSelection()) {
+				return;
+			}
 			
 			if(radioMSA1.equals(button)){
 				textPreview.setText(BootIdeMessages.wizardspagesBootTemplateMSAProjectCreationPageDiscoveryDesc);

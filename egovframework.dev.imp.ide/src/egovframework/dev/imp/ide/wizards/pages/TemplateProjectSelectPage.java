@@ -93,7 +93,8 @@ public class TemplateProjectSelectPage extends WizardPage{
 		textPreview.setText(IdeMessages.wizardspagesTemplateProjectCreationPage7);
 		textPreview.setLayoutData(empty2);
 		
-		radioSimpleHomepage.addListener(SWT.MouseDown, listener);
+		radioSimpleHomepage.addListener(SWT.Selection, listener);
+		radioSimpleHomepage.setSelection(true);
 		
 		/**
 		 * Default setting : simple homepage site
@@ -131,7 +132,7 @@ public class TemplateProjectSelectPage extends WizardPage{
 		textPreview.setText(IdeMessages.wizardspagesTemplateProjectCreationPage8);
 		textPreview.setLayoutData(empty2);
 		
-		radioPortalSite.addListener(SWT.MouseDown, listener);
+		radioPortalSite.addListener(SWT.Selection, listener);
 		
 	}
 	
@@ -161,7 +162,7 @@ public class TemplateProjectSelectPage extends WizardPage{
 		textPreview.setText(IdeMessages.wizardspagesTemplateProjectCreationPage9);
 		textPreview.setLayoutData(empty2);
 		
-		radioEnterpriseBusiness.addListener(SWT.MouseDown, listener);
+		radioEnterpriseBusiness.addListener(SWT.Selection, listener);
 		
 	}
 	
@@ -191,7 +192,7 @@ public class TemplateProjectSelectPage extends WizardPage{
 		textPreview.setText(IdeMessages.wizardspagesTemplateProjectCreationPage12);
 		textPreview.setLayoutData(empty2);
 		
-		radioAllInOne.addListener(SWT.MouseDown, listener);
+		radioAllInOne.addListener(SWT.Selection, listener);
 		
 	}
 	
@@ -242,6 +243,9 @@ public class TemplateProjectSelectPage extends WizardPage{
 		
 		public void handleEvent(Event event) {
 			Button button = (Button) event.widget;
+			if (!button.getSelection()) {
+				return;
+			}
 			
 			if(radioPortalSite.equals(button)){
 				context.setDefaultExampleFile(ExampleInfo.templatePortalExample);
