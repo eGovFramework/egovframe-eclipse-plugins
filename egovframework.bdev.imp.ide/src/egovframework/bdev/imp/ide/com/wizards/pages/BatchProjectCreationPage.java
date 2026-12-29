@@ -51,6 +51,9 @@ import egovframework.dev.imp.core.utils.IdeUIUtil;
  */
 public class BatchProjectCreationPage extends BatchBaseProjectCreationPage {
 
+	private boolean groupIdEdited;
+	private boolean updatingGroupId;
+
 	/** 위젯 */
 	protected Text groupIdText;
 	protected Text artifactIdText;
@@ -97,6 +100,9 @@ public class BatchProjectCreationPage extends BatchBaseProjectCreationPage {
 		groupIdText = IdeUIUtil.createTextField(mavenGroup, BatchIdeMessages.wizardsPagesBProjectCreationPage15);
 		groupIdText.addModifyListener(new ModifyListener() {
 			public void modifyText(ModifyEvent e) {
+				if (!updatingGroupId) {
+					groupIdEdited = !groupIdText.getText().isEmpty();
+				}
 				setPageComplete(validatePage());
 			}
 		});
@@ -123,7 +129,6 @@ public class BatchProjectCreationPage extends BatchBaseProjectCreationPage {
 	 */
 	private void updateArtifactId() {
 		String projectName = getProjectName();
-		String groupId = ""; //$NON-NLS-1$
 		String artifactId = ""; //$NON-NLS-1$
 
 		if ((projectName.length() > 0) && (".".equals(projectName.substring(projectName.length() - 1)))) { //$NON-NLS-1$
@@ -133,8 +138,15 @@ public class BatchProjectCreationPage extends BatchBaseProjectCreationPage {
 		artifactId = projectName;
 
 		if (projectName.lastIndexOf(".") > 0) { //$NON-NLS-1$
-			groupId = projectName.substring(0, projectName.lastIndexOf(".")); //$NON-NLS-1$
-			groupIdText.setText(TextProcessor.process(groupId));
+			if (!groupIdEdited) {
+				String groupId = projectName.substring(0, projectName.lastIndexOf(".")); //$NON-NLS-1$
+				updatingGroupId = true;
+				try {
+					groupIdText.setText(TextProcessor.process(groupId));
+				} finally {
+					updatingGroupId = false;
+				}
+			}
 			artifactId = projectName.substring(projectName.lastIndexOf(".") + 1); //$NON-NLS-1$
 		}
 
