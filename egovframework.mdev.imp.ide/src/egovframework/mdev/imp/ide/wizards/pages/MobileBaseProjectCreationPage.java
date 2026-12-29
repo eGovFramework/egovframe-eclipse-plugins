@@ -244,7 +244,7 @@ public abstract class MobileBaseProjectCreationPage extends WizardPage {
         locationPathText.setLayoutData(locationComboData);
         locationPathText.addModifyListener(new ModifyListener() {
             public void modifyText(ModifyEvent e) {
-                validatePage();
+                setPageComplete(validatePage());
             }
         });
         updateProjectName("");  //$NON-NLS-1$
@@ -272,9 +272,8 @@ public abstract class MobileBaseProjectCreationPage extends WizardPage {
 
                 String selectedDir = dialog.open();
                 if (selectedDir != null) {
-                    locationPathText.setText(selectedDir);
                     useDefaultWorkspaceLocationButton.setSelection(false);
-                    validatePage();
+                    locationPathText.setText(selectedDir);
                 }
             }
         });

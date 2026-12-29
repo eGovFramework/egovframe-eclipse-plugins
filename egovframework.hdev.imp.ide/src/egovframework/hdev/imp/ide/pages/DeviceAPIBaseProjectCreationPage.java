@@ -269,7 +269,7 @@ public abstract class DeviceAPIBaseProjectCreationPage extends WizardPage {
 		updateDeviceapiProjectName(""); //$NON-NLS-1$
 		locationPathText.addModifyListener(new ModifyListener() {
 			public void modifyText(ModifyEvent e) {
-				validatePage();
+				setPageComplete(validatePage());
 			}
 		});
 		locationPathText.setEnabled(false);
@@ -292,9 +292,8 @@ public abstract class DeviceAPIBaseProjectCreationPage extends WizardPage {
 
 				String selectedDir = dialog.open();
 				if (selectedDir != null) {
-					locationPathText.setText(selectedDir);
 					useDefaultWorkspaceLocationButton.setSelection(false);
-					validatePage();
+					locationPathText.setText(selectedDir);
 				}
 			}
 		});
@@ -405,7 +404,7 @@ public abstract class DeviceAPIBaseProjectCreationPage extends WizardPage {
 			return null;
 		}
 
-		return configuration.getContributor().getURI("test");
+		return configuration.getContributor().getURI(locationPathText.getText());
 	}
 
 	/**
