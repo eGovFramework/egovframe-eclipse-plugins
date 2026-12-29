@@ -20,10 +20,12 @@ import java.lang.reflect.InvocationTargetException;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.IExecutableExtension;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.operation.IRunnableWithProgress;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.wizard.IWizardPage;
 import org.eclipse.jface.wizard.Wizard;
+import org.eclipse.jface.wizard.WizardPage;
 import org.eclipse.ui.INewWizard;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.actions.WorkspaceModifyDelegatingOperation;
@@ -118,24 +120,36 @@ public abstract class EgovNewProjectWizard extends Wizard implements
      * 종료시 실행
      */
     public boolean performFinish() {
-        boolean result = true;
         IRunnableWithProgress runnable = createOperation();
         IRunnableWithProgress op =
             new WorkspaceModifyDelegatingOperation(runnable);
         try {
-            getContainer().run(false, true, op);
+            getContainer().run(context.isMsaTemplate(), true, op);
             BasicNewProjectResourceWizard.updatePerspective(fConfigElement);
             // BasicNewResourceWizard.selectAndReveal(context.getProject(),
             // EgovImpToolPlugin.getActiveWorkbenchWindow());
             BasicNewProjectResourceWizard.selectAndReveal(context.getProject(),
                 EgovBootIdePlugin.getActiveWorkbenchWindow());
         } catch (InvocationTargetException e) {
-            BootIdeLog.logError(e);
-            result = false;
+            BootIdeLog.logError(e.getTargetException());
+            if (context.isMsaTemplate()) {
+                preventDuplicateCreation();
+                MessageDialog.openError(getShell(), getWindowTitle(), e.getTargetException().getMessage());
+            }
+            return false;
         } catch (InterruptedException e) {
-            BootIdeLog.logError(e);
-            result = false;
+            if (context.isMsaTemplate()) {
+                preventDuplicateCreation();
+                MessageDialog.openInformation(getShell(), getWindowTitle(), e.getMessage());
+            }
+            return false;
         }
-        return result;
+        return true;
+    }
+
+    private void preventDuplicateCreation() {
+        if (context.getProject().exists() && getContainer().getCurrentPage() instanceof WizardPage page) {
+            page.setPageComplete(false);
+        }
     }
 }

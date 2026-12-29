@@ -59,6 +59,13 @@ public class BootIdeMessages extends NLS {
     public static String wizardsEgovNewBootTemplateProjectWizardTITLE;
     /** 신규 MSA 템플릿 프로젝트 마법사 타이틀 */
     public static String wizardsEgovNewMsaTemplateProjectWizardTITLE;
+    public static String msaProjectNotEmpty;
+    public static String msaInvalidTemplate;
+    public static String msaCreationFailed;
+    public static String msaCreationCanceled;
+    public static String msaSyncFailed;
+    public static String msaSyncCanceled;
+    public static String msaSyncRecovery;
     
     /** 그룹아이디 미 입력 시 메시지 */
     public static String wizardspagesProjectCreationPage11;
