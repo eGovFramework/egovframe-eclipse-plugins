@@ -17,7 +17,10 @@ package egovframework.boot.dev.imp.ide.wizards.operation;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.zip.ZipFile;
 
 import org.eclipse.core.runtime.CoreException;
@@ -42,6 +45,26 @@ final class MsaProjectChecks {
 				}
 			}
 		}
+	}
+
+	static void ensureWrapperExecutable(Path wrapper) throws IOException {
+		var view = Files.getFileAttributeView(wrapper, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+		if (view == null) {
+			return;
+		}
+
+		// Keep the file's read/write permissions and only grant execution to existing readers.
+		var permissions = view.readAttributes().permissions();
+		if (permissions.contains(PosixFilePermission.OWNER_READ)) {
+			permissions.add(PosixFilePermission.OWNER_EXECUTE);
+		}
+		if (permissions.contains(PosixFilePermission.GROUP_READ)) {
+			permissions.add(PosixFilePermission.GROUP_EXECUTE);
+		}
+		if (permissions.contains(PosixFilePermission.OTHERS_READ)) {
+			permissions.add(PosixFilePermission.OTHERS_EXECUTE);
+		}
+		view.setPermissions(permissions);
 	}
 
 	static void checkSynchronization(IStatus status) throws CoreException {

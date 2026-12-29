@@ -542,6 +542,9 @@ public abstract class ProjectCreationOperation implements IRunnableWithProgress,
 					: template.getInputStream(entry)) {
 				file.create(input, false, Policy.subMonitorFor(monitor, 1));
 			}
+			if ("gradlew".equals(name)) {
+				MsaProjectChecks.ensureWrapperExecutable(file.getLocation().toFile().toPath());
+			}
 		}
 	}
 
