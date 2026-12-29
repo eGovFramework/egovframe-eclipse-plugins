@@ -18,23 +18,19 @@ package egovframework.boot.dev.imp.ide.wizards.operation;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 
 import org.apache.tools.zip.ZipEntry;
 import org.apache.tools.zip.ZipFile;
 import org.eclipse.buildship.core.BuildConfiguration;
-import org.eclipse.buildship.core.GradleBuild;
 import org.eclipse.buildship.core.GradleCore;
-import org.eclipse.buildship.core.GradleWorkspace;
 import org.eclipse.buildship.core.internal.CorePlugin;
 import org.eclipse.buildship.core.internal.configuration.GradleProjectNature;
 import org.eclipse.core.resources.IFile;
@@ -45,8 +41,11 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Path;
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.SubMonitor;
 import org.eclipse.equinox.p2.engine.IProfile;
 import org.eclipse.equinox.p2.engine.IProfileRegistry;
 import org.eclipse.equinox.p2.metadata.IInstallableUnit;
@@ -60,9 +59,11 @@ import org.eclipse.jdt.core.IClasspathEntry;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jface.operation.IRunnableWithProgress;
 import org.eclipse.m2e.core.MavenPlugin;
+import org.eclipse.osgi.util.NLS;
 
 import egovframework.boot.dev.imp.ide.EgovBootIdePlugin;
 import egovframework.boot.dev.imp.ide.common.BootIdeLog;
+import egovframework.boot.dev.imp.ide.common.BootIdeMessages;
 import egovframework.boot.dev.imp.ide.common.BootIdeUtils;
 import egovframework.boot.dev.imp.ide.common.Policy;
 import egovframework.boot.dev.imp.ide.common.ProjectFacetConstants;
@@ -522,160 +523,73 @@ public abstract class ProjectCreationOperation implements IRunnableWithProgress,
 		folder.delete(true, null);
 	}
 
-	/**
-	 * Create Gradle Project
-	 * @param monitor
-	 * @throws CoreException
-	 */
-	private void createGradleProject(IProgressMonitor monitor) throws CoreException {
-		Path path = new Path(EgovBootIdePlugin.getDefault().getInstalledPath());
-		String zipFileName = path.append(ResourceConstants.EXAMPLES_PATH + context.getDefaultExampleFile()).toOSString();
-
-		try {
-			ZipFile zipFile = new ZipFile(zipFileName, "UTF-8");
-			Enumeration<? extends ZipEntry> enumeration = zipFile.getEntries();
-			ZipEntry entry;
-			String entryName = "";
-			IFile file;
-
-			while (enumeration.hasMoreElements()) {
-				entry = (ZipEntry) enumeration.nextElement();
-				entryName = entry.getName();
-				monitor.subTask(entryName);
-
-				BufferedInputStream bis = new BufferedInputStream(zipFile.getInputStream(entry));
-				if (entry.isDirectory()) continue;
-
-				ResourceUtils.ensureFolderExists(getProject(), entryName);
-
-				file = getProject().getFile(new Path(entryName));
-				if (file.exists() && file.isAccessible()) {
-					file.delete(true, Policy.subMonitorFor(monitor, 1));
-				}
-				file.create(bis, true, Policy.subMonitorFor(monitor, 1));
-
-				// Project Name Sync
-				if ("settings.gradle".equals(entryName)) {
-					file.delete(true, Policy.subMonitorFor(monitor, 1));
-					String lineSeparator = System.getProperty("line.separator");
-					String rootProjectName = "rootProject.name = \'" + context.getProjectName() + "\'" + lineSeparator;
-					ByteArrayInputStream stream = new ByteArrayInputStream(rootProjectName.getBytes());
-					file.create(stream, true, null);
-				}
-
-				bis.close();
+	private void createGradleProject(java.util.zip.ZipFile template, IProgressMonitor monitor) throws CoreException, IOException {
+		var entries = template.entries();
+		while (entries.hasMoreElements()) {
+			if (monitor.isCanceled()) {
+				throw new OperationCanceledException();
 			}
-		} catch (IOException ex) {
-			BootIdeLog.logError(ex);
+			var entry = entries.nextElement();
+			if (entry.isDirectory()) {
+				continue;
+			}
+			String name = entry.getName();
+			monitor.subTask(name);
+			ResourceUtils.ensureFolderExists(getProject(), name);
+			IFile file = getProject().getFile(name);
+			try (InputStream input = "settings.gradle".equals(name)
+					? new ByteArrayInputStream(("rootProject.name = '" + getProjectName() + "'" + System.lineSeparator()).getBytes(StandardCharsets.UTF_8))
+					: template.getInputStream(entry)) {
+				file.create(input, false, Policy.subMonitorFor(monitor, 1));
+			}
 		}
 	}
 
-	/**
-	 * Create Gradle Property(.settings/org.eclipse.buildship.core.prefs)
-	 * @param monitor
-	 * @throws CoreException
-	 */
-	private void createSettingProperty(IProgressMonitor monitor) {
-		String lineSeparator = System.getProperty("line.separator");
-		String settingsDirectory = ".settings";
-		String settingsFileName = CorePlugin.PLUGIN_ID + ".prefs";
-		String settingsPath = getProject().getLocation().toString() + File.separator + settingsDirectory;
-		String settingsFilePath = settingsPath + File.separator + settingsFileName;
-		String settingsContents = "connection.project.dir=" + lineSeparator + "eclipse.preferences.version=1" + lineSeparator;
-		File folder = new File(settingsPath);
-		File file = new File(settingsFilePath);
+	private void createSettingProperty(IProgressMonitor monitor) throws CoreException {
+		String path = ".settings/" + CorePlugin.PLUGIN_ID + ".prefs";
+		ResourceUtils.ensureFolderExists(getProject(), path);
+		String contents = "connection.project.dir=\neclipse.preferences.version=1\n";
+		getProject().getFile(path).create(new ByteArrayInputStream(contents.getBytes(StandardCharsets.UTF_8)), false, monitor);
+	}
+
+	private void createMsaTemplateProject(IProgressMonitor monitor) throws InvocationTargetException, InterruptedException {
+		SubMonitor progress = SubMonitor.convert(monitor, 9);
+		boolean synchronizing = false;
 		try {
-			if (!folder.exists()) folder.mkdir();
-			BufferedWriter bw = new BufferedWriter(new FileWriter(file, true));
-			bw.write(settingsContents);
-			bw.close();
-		} catch (IOException ex) {
-			BootIdeLog.logError(ex);
-		}
-	}
+			IPath location = getLocationPath();
+			if (Platform.getLocation().equals(location)) {
+				location = location.append(getProjectName());
+			}
+			Path plugin = new Path(EgovBootIdePlugin.getDefault().getInstalledPath());
+			IPath archive = plugin.append(ResourceConstants.EXAMPLES_PATH + context.getDefaultExampleFile());
+			try (var template = new java.util.zip.ZipFile(archive.toFile())) {
+				MsaProjectChecks.checkBeforeCreation(template, location.toFile().toPath());
+				createProject(progress.split(1));
+				createGradleProject(template, progress.split(2));
+			}
+			createSettingProperty(progress.split(1));
+			BootIdeUtils.addNatureToProject(getProject(), GradleProjectNature.ID, progress.split(1));
 
-	/**
-	 * Create Gradle Nature
-	 * @param monitor
-	 * @throws CoreException
-	 */
-	private void createGradleNature(IProgressMonitor monitor) throws CoreException {
-		ProvisioningUI provisioningUI = ProvisioningUI.getDefaultUI();
-		ProvisioningSession session = provisioningUI.getSession();
-		IProfileRegistry profileRegistry = (IProfileRegistry) session.getProvisioningAgent().getService(IProfileRegistry.SERVICE_NAME);
-		IProfile[] profiles = profileRegistry.getProfiles();
-		for (int idx = 0; idx < profiles.length; idx++) {
-			BootIdeUtils.addNatureToProject(getProject(), GradleProjectNature.ID, monitor);
-		}
-
- 		/*Set<Action> actions = new LinkedHashSet<Action>();
-		IProject project = getProject();
-		IFacetedProject facetedProject = ProjectFacetsManager.create(project.getProject(), true, null);
-		IProjectFacetVersion javaFacetVersion = JavaFacet.FACET.getVersion(ProjectFacetConstants.DEFAULT_JAVA_VERSION);
-		actions.add(new IFacetedProject.Action(IFacetedProject.Action.Type.INSTALL, javaFacetVersion, null));
-		facetedProject.modify(actions, monitor);*/
-	}
-
-	/**
-	 * Create MSA Template Project
-	 * @param pmonitor
-	 * @throws InterruptedException
-	 */
-	private void createMsaTemplateProject(IProgressMonitor nullMointor, IProgressMonitor pmonitor) throws InterruptedException {
-
-		System.out.println("#################################################");
-		System.out.println("##### Create MSA Template Project start ... ");
-		System.out.println("#################################################");
-
-		try {
-
-			Thread.sleep(20);
-
-			pmonitor.worked(1);
-			pmonitor.subTask("create project");
-			createProject(pmonitor);
-
-			pmonitor.worked(1);
-			pmonitor.subTask("create gradle project");
-			createGradleProject(pmonitor);
-
-			pmonitor.worked(1);
-			pmonitor.subTask("create setting property");
-			createSettingProperty(pmonitor);
-
-			pmonitor.worked(1);
-			pmonitor.subTask("create gradle nature");
-			createGradleNature(pmonitor);
-
-			//pmonitor.worked(1);
-			//pmonitor.subTask("create spring nature");
-			//createSpringNature(pmonitor);
-
-			pmonitor.worked(1);
-			pmonitor.subTask("gradle build");
-			GradleWorkspace workspace = GradleCore.getWorkspace();
+			synchronizing = true;
 			BuildConfiguration configuration = BuildConfiguration
 					.forRootProjectDirectory(getProject().getLocation().toFile())
 					.overrideWorkspaceConfiguration(true)
 					.autoSync(true)
 					.build();
-
-			GradleBuild gradleBuild = workspace.createBuild(configuration);
-			gradleBuild.synchronize(pmonitor);
-
-			GradleBuild projectBuild = workspace.getBuild(getProject()).get();
-			projectBuild.synchronize(pmonitor);
-
-		} catch (CoreException e) {
-			BootIdeLog.logError(e);
-		} finally {
-			pmonitor.done();
+			var build = GradleCore.getWorkspace().createBuild(configuration);
+			var result = build.synchronize(progress.split(5));
+			progress.checkCanceled();
+			MsaProjectChecks.checkSynchronization(result.getStatus());
+		} catch (OperationCanceledException e) {
+			throw new InterruptedException(synchronizing
+					? BootIdeMessages.msaSyncCanceled + "\n\n" + BootIdeMessages.msaSyncRecovery
+					: BootIdeMessages.msaCreationCanceled);
+		} catch (IOException | CoreException e) {
+			String message = synchronizing
+					? BootIdeMessages.msaSyncFailed + "\n\n" + BootIdeMessages.msaSyncRecovery + "\n\n" + e.getMessage()
+					: NLS.bind(BootIdeMessages.msaCreationFailed, e.getMessage());
+			throw new InvocationTargetException(new CoreException(Status.error(message, e)));
 		}
-
-		System.out.println("#################################################");
-		System.out.println("##### Create MSA Template Project end ... ");
-		System.out.println("#################################################");
-
 	}
 
 	/**
@@ -697,10 +611,8 @@ public abstract class ProjectCreationOperation implements IRunnableWithProgress,
 		try {
 			String exampleFileName = context.getDefaultExampleFile();
 
-			if (exampleFileName.contains("msa")) {
-
-				// Create MSA Template Project - using Gradle
-				createMsaTemplateProject(nullMointor, pmonitor);
+			if (context.isMsaTemplate()) {
+				createMsaTemplateProject(pmonitor);
 
 			} else {
 

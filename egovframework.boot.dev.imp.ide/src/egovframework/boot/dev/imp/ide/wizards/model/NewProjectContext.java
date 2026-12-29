@@ -101,6 +101,10 @@ public class NewProjectContext extends NewWebProjectContext{
     public String getDefaultExampleFile() {
         return defaultExampleFile;
     }
+
+    public boolean isMsaTemplate() {
+        return defaultExampleFile != null && defaultExampleFile.startsWith("msa-");
+    }
     //setter
     public void setDefaultExampleFile(String defaultExampleFile) {
         this.defaultExampleFile = defaultExampleFile;
