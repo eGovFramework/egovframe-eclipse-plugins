@@ -99,7 +99,8 @@ for id in egovframework.{bdev.imp.confmngt,bdev.imp.batch,bdev.imp.batchnature,b
     src=$id/src
     if [[ -d $src/main/java ]]; then src=$src/main/java; fi
     find "$src" -name '*.java' > "$work/sources"
-    javac --release 21 -encoding UTF-8 -proc:none -nowarn -cp "$id/lib/*:$libs:$work/model/*" \
+    # Match PDE's required plug-ins before local jars (including the legacy workbench API).
+    javac --release 21 -encoding UTF-8 -proc:none -nowarn -cp "$libs:$work/model/*:$id/lib/*" \
         -d "$work/$id" @"$work/sources" || status=1
     libs="$work/$id:$libs"
 done
