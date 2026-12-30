@@ -1,38 +1,46 @@
-# This workflow will build a Java project with Maven, and cache/restore any dependencies to improve the workflow execution time
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-java-with-maven
-
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
 name: Java CI with Maven
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main, 'ci/**']
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-
-    runs-on: ubuntu-latest
-
+    name: Build and test (JDK ${{ matrix.java }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21, 25]
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up JDK 21
-      uses: actions/setup-java@v4
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-        cache: maven
-        cache-dependency-path: egovframework.dev.imp.templates/pom.xml
-    # 이 저장소의 대부분은 Eclipse 플러그인(PDE) 프로젝트이며 루트에 Maven 빌드가 없다.
-    # 표준 Maven으로 빌드 가능한 모듈은 egovframework.dev.imp.templates 뿐이므로 해당 모듈을 빌드한다.
-    - name: Build with Maven
-      run: mvn -B package --file egovframework.dev.imp.templates/pom.xml -Dmaven.test.skip=true
-
-    # Optional: Uploads the full dependency graph to GitHub to improve the quality of Dependabot alerts this repository can receive
-#    - name: Update dependency graph
-#      uses: advanced-security/maven-dependency-submission-action@571e99aab1055c2e71a1e2309b9691de18d6b7d6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: egovframework.dev.imp.templates/pom.xml
+      - name: Build and test code generation templates
+        run: mvn -B -ntp -f egovframework.dev.imp.templates/pom.xml -Dmaven.compiler.release=17 -DfailIfNoTests=true verify
+      - name: Test RTE Distribution Tool metadata and POM handling
+        run: bash .github/ci/test-rdt.sh
+      - name: Install GTK and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool libgtk-3-0t64 libxtst6 fonts-dejavu-core
+      - name: Test standalone Classic and MSA SWT pages and template archives
+        run: bash .github/ci/test-template-selection.sh
+      # The IDE bundles require JavaSE-21. Only the standalone checks run on JDK 17.
+      - name: Compile plug-ins and test project creation in Eclipse JEE
+        if: matrix.java >= 21
+        run: |
+          sudo apt-get install -y --no-install-recommends openbox dbus-x11 libwebkit2gtk-4.1-0
+          bash .github/ci/test-workbench.sh
