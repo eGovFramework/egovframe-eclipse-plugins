@@ -134,9 +134,16 @@ public class WizardInputTest implements IStartup {
             defaults.notifyListeners(SWT.Selection, null);
             String external = Path.of(System.getProperty("user.home"), "outside").toString();
             location.setText(external);
-            expect(external, get(context, device ? "WebLocationPath" : "LocationPath").toString());
+            // DeviceAPI validates a fixed URI rather than the external path (issue #7).
+            // Check its input here and the saved workspace location after switching back.
+            if (device) {
+                expect(external, get(dialog.getCurrentPage(), "WebLocationPath").toString());
+            } else {
+                expect(external, get(context, "LocationPath").toString());
+            }
             defaults.setSelection(true);
             defaults.notifyListeners(SWT.Selection, null);
+            expect(Platform.getLocation(), get(context, device ? "WebLocationPath" : "LocationPath"));
             if (maven) {
                 Text group = (Text) dialog.field("groupIdText");
                 expect("final.name", group.getText());

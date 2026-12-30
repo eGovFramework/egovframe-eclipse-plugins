@@ -22,6 +22,7 @@ product=$work/eclipse
 info=$product/configuration/org.eclipse.equinox.simpleconfigurator/bundles.info
 libs=$(find "$product/plugins" -name '*.jar' -print | paste -sd: -)
 for id in egovframework.{dev.imp.core,dev.imp.ide,boot.dev.imp.ide,bdev.imp.ide,mdev.imp.ide,hdev.imp.ide}; do
+    echo "Compiling $id"
     version=$(sed -n 's/^Bundle-Version: //p' "$id/META-INF/MANIFEST.MF")
     bundle=$product/plugins/${id}_$version
     out=$work/$id
@@ -64,7 +65,8 @@ printf '[Settings]\ngtk-enable-animations=false\n' > "$HOME/.config/gtk-3.0/sett
 echo '<settings><offline>true</offline></settings>' > "$HOME/.m2/settings.xml"
 printf 'eclipse.preferences.version=1\nshowIntro=false\n' > "$settings/org.eclipse.ui.prefs"
 printf 'eclipse.preferences.version=1\nSWITCH_PERSPECTIVE_ON_PROJECT_CREATION=never\n' > "$settings/org.eclipse.ui.ide.prefs"
-(cd "$work"
+status=0
+(cd "$work" || exit 1
 timeout -k 10 150 xvfb-run -a -s '-screen 0 1680x1200x24' dbus-run-session -- bash -c '
     openbox >/dev/null 2>&1 &
     exec ./eclipse/eclipse -nosplash -consoleLog -clean -nl en -vm "$JAVA_HOME/bin/java" -data "$PWD/ws" \
@@ -72,7 +74,7 @@ timeout -k 10 150 xvfb-run -a -s '-screen 0 1680x1200x24' dbus-run-session -- ba
 ' > workbench.log 2>&1 || { tail -100 workbench.log; exit 1; }
 grep -q '^WIZARD PASS$' workbench.log || { tail -100 workbench.log; exit 1; }
 grep '^WIZARD ' workbench.log
-)
+) || status=1
 
 # Compile the other PDE projects against JEE and the model generator's extra APIs.
 # These classes are not installed into the disposable workbench.
@@ -98,6 +100,7 @@ for id in egovframework.{bdev.imp.confmngt,bdev.imp.batch,bdev.imp.batchnature,b
     if [[ -d $src/main/java ]]; then src=$src/main/java; fi
     find "$src" -name '*.java' > "$work/sources"
     javac --release 21 -encoding UTF-8 -proc:none -nowarn -cp "$id/lib/*:$libs:$work/model/*" \
-        -d "$work/$id" @"$work/sources"
+        -d "$work/$id" @"$work/sources" || status=1
     libs="$work/$id:$libs"
 done
+exit "$status"
